@@ -7,7 +7,7 @@ export const queryKeys = {
   tradeHistory: (
     wallet: string,
     mint: string,
-    params: { currentBalance: number; mintCreatedAt: number | null; totalSupply: number | null }
+    params: { mintCreatedAt: number | null; totalSupply: number | null }
   ) => ["tradeHistory", wallet, mint, params] as const,
   walletOverview: (wallet: string) => ["walletOverview", wallet] as const,
   solPrice: () => ["solPrice"] as const,

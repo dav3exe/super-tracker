@@ -16,7 +16,7 @@ type TopHoldersProps = {
 
 export function TopHolders({ mintAddress, currentPrice }: TopHoldersProps) {
   const { data: holders, isPending, isError, refetch, isFetching } = useTopHolders(mintAddress);
-  const { data: mintCreatedAt = null } = useMintCreatedAt(mintAddress);
+  const { data: mintCreatedAt = null, isFetched: mintAgeSettled } = useMintCreatedAt(mintAddress);
 
   return (
     <Panel
@@ -78,6 +78,7 @@ export function TopHolders({ mintAddress, currentPrice }: TopHoldersProps) {
               mintAddress={mintAddress}
               currentPrice={currentPrice}
               mintCreatedAt={mintCreatedAt}
+              mintAgeSettled={mintAgeSettled}
               // Total supply isn't wired up yet, so entry market cap stays hidden.
               totalSupply={null}
             />

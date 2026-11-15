@@ -3,6 +3,7 @@
 
 export interface RpcResponse<T> {
   result?: T;
+  error?: { code: number; message: string };
 }
 
 export interface ParsedMintAccount {
