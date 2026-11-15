@@ -1,8 +1,3 @@
-export interface RawHolder {
-  address: string;
-  uiAmount: number;
-}
-
 export interface Holder {
   tokenAccount: string;
   walletAddress: string;
@@ -13,11 +8,23 @@ export interface Holder {
   isProgram: boolean;
 }
 
-/** "Excluded" covers pools and program accounts, which can't be bundled wallets. */
-export type BundlingRisk = "Excluded" | "High" | "Medium" | "Low";
+/** Where a holder's wallet came from, read from its first transaction. */
+export interface WalletOrigin {
+  /** Transactions the wallet has ever made; null means 1,000 or more. */
+  txCount: number | null;
+  /** Unix seconds of the wallet's first transaction; null for long-lived wallets. */
+  firstSeen: number | null;
+  /** Who paid for the wallet's first transaction, which is normally who funded it. */
+  funder: string | null;
+}
 
-export interface AnalyzedHolder extends Holder {
-  bundlingScore: number;
-  bundlingRisk: BundlingRisk;
-  isSuspected: boolean;
+/** Top holders whose wallets were first funded by the same address. */
+export interface FundingCluster {
+  funder: string;
+  wallets: string[];
+}
+
+export interface HolderOrigins {
+  origins: Record<string, WalletOrigin>;
+  clusters: FundingCluster[];
 }

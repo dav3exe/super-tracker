@@ -7,7 +7,7 @@ import { Notice } from "@/components/notice";
 import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTopHolders } from "@/hooks/use-top-holders";
+import { useHolderOrigins, useTopHolders } from "@/hooks/use-top-holders";
 
 type TopHoldersProps = {
   mintAddress: string;
@@ -17,6 +17,17 @@ type TopHoldersProps = {
 
 export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHoldersProps) {
   const { data: holders, isPending, isError, refetch, isFetching } = useTopHolders(mintAddress);
+  const originsQuery = useHolderOrigins(mintAddress, Boolean(holders?.length));
+  const origins = originsQuery.data;
+
+  // For each wallet, how many other top holders its funder also funded.
+  const sharedFunderCounts = new Map<string, number>();
+  for (const cluster of origins?.clusters ?? []) {
+    for (const wallet of cluster.wallets) {
+      sharedFunderCounts.set(wallet, cluster.wallets.length - 1);
+    }
+  }
+  const clusteredWallets = sharedFunderCounts.size;
 
   return (
     <Panel
@@ -69,11 +80,24 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHolder
       )}
 
       {holders && holders.length > 0 && (
+        <p className="mb-3 text-sm text-muted-foreground" role="status">
+          {originsQuery.isPending && "Checking where these wallets were funded from…"}
+          {originsQuery.isError && "Couldn't check where these wallets were funded from."}
+          {origins &&
+            (clusteredWallets > 0
+              ? `${clusteredWallets} of the top holders share a funding wallet with another top holder.`
+              : "No two top holders share a funding wallet.")}
+        </p>
+      )}
+
+      {holders && holders.length > 0 && (
         <ol className="space-y-2">
           {holders.slice(0, 10).map((holder, i) => (
             <HolderRow
               key={holder.tokenAccount}
               holder={holder}
+              origin={origins?.origins[holder.walletAddress]}
+              sharedFunderCount={sharedFunderCounts.get(holder.walletAddress) ?? 0}
               rank={i + 1}
               mintAddress={mintAddress}
               currentPrice={currentPrice}

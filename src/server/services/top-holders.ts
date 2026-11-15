@@ -1,6 +1,8 @@
 import { cacheLife } from "next/cache";
 import { heliusRpc } from "@/server/helius";
-import type { AnalyzedHolder, Holder, RawHolder } from "@/types/holders";
+import type { Holder } from "@/types/holders";
+
+type RawHolder = { address: string; uiAmount: number };
 
 const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 
@@ -129,82 +131,8 @@ const getMultipleAccountOwners = async (
   });
 };
 
-// ─── 4. Bundle detection ─────────────────────────────────────────────────────
-const detectBundling = (holders: Holder[]): AnalyzedHolder[] => {
-  const isExcluded = (h: Holder) => h.isLP || h.isProgram;
-  const realHolders = holders.filter((h) => !isExcluded(h));
-  if (realHolders.length === 0) {
-    return holders.map((h) => ({
-      ...h,
-      bundlingScore: 0,
-      bundlingRisk: "Excluded",
-      isSuspected: false,
-    }));
-  }
-
-  const sorted = [...realHolders].sort((a, b) => b.uiAmount - a.uiAmount);
-  const totalSupplyHeld = sorted.reduce((sum, h) => sum + h.uiAmount, 0);
-  const trimmed = sorted.slice(1);
-
-  const top5Ratio =
-    sorted.slice(0, 5).reduce((s, h) => s + h.uiAmount, 0) / totalSupplyHeld;
-  const top10Ratio =
-    sorted.slice(0, 10).reduce((s, h) => s + h.uiAmount, 0) / totalSupplyHeld;
-
-  const similarityThreshold = 0.03;
-  const similarityClusters: string[] = [];
-  for (let i = 0; i < trimmed.length; i++) {
-    for (let j = i + 1; j < trimmed.length; j++) {
-      const a = trimmed[i].uiAmount;
-      const b = trimmed[j].uiAmount;
-      if (Math.abs(a - b) / Math.max(a, b) < similarityThreshold) {
-        similarityClusters.push(trimmed[i].walletAddress, trimmed[j].walletAddress);
-      }
-    }
-  }
-  const clusteredWallets = [...new Set(similarityClusters)];
-
-  const entropy = -sorted.reduce((sum, h) => {
-    const p = h.uiAmount / totalSupplyHeld;
-    return p <= 0 ? sum : sum + p * Math.log2(p);
-  }, 0);
-
-  let globalScore = 0;
-  if (top5Ratio > 0.5) globalScore += 25;
-  if (top5Ratio > 0.7) globalScore += 40;
-  if (top10Ratio > 0.8) globalScore += 20;
-  if (clusteredWallets.length >= 3) globalScore += 25;
-  if (clusteredWallets.length >= 5) globalScore += 40;
-  if (entropy < 2) globalScore += 20;
-  if (entropy < 1.5) globalScore += 35;
-  globalScore = Math.min(globalScore, 100);
-
-  return holders.map((holder): AnalyzedHolder => {
-    if (isExcluded(holder)) {
-      return { ...holder, bundlingScore: 0, bundlingRisk: "Excluded", isSuspected: false };
-    }
-
-    let walletScore = 0;
-    if (clusteredWallets.includes(holder.walletAddress)) walletScore += 40;
-
-    const ownershipRatio = holder.uiAmount / totalSupplyHeld;
-    if (ownershipRatio > 0.1) walletScore += 20;
-    if (ownershipRatio > 0.2) walletScore += 35;
-
-    walletScore += globalScore * 0.5;
-    walletScore = Math.min(walletScore, 100);
-
-    return {
-      ...holder,
-      bundlingScore: walletScore,
-      bundlingRisk: walletScore >= 70 ? "High" : walletScore >= 40 ? "Medium" : "Low",
-      isSuspected: walletScore >= 40,
-    };
-  });
-};
-
-// ─── 5. Top holders with owners, in three requests ──────────────────────────
-export const getTopHoldersWithOwners = async (mintAddress: string): Promise<AnalyzedHolder[]> => {
+// ─── 4. Top holders with owners, in three requests ──────────────────────────
+export const getTopHoldersWithOwners = async (mintAddress: string): Promise<Holder[]> => {
   "use cache";
   cacheLife({ stale: 120, revalidate: 120, expire: 900 });
 
@@ -212,17 +140,15 @@ export const getTopHoldersWithOwners = async (mintAddress: string): Promise<Anal
   const accountInfos = await getMultipleAccountOwners(rawHolders.map((h) => h.address));
   const ownerKinds = await classifyOwners(accountInfos.map((a) => a.owner));
 
-  return detectBundling(
-    rawHolders.map((h, i) => {
-      const { owner } = accountInfos[i];
-      const kind = ownerKinds.get(owner);
-      return {
-        tokenAccount: h.address,
-        walletAddress: owner,
-        uiAmount: h.uiAmount,
-        isLP: kind === "pool",
-        isProgram: kind === "program",
-      };
-    })
-  );
+  return rawHolders.map((h, i) => {
+    const { owner } = accountInfos[i];
+    const kind = ownerKinds.get(owner);
+    return {
+      tokenAccount: h.address,
+      walletAddress: owner,
+      uiAmount: h.uiAmount,
+      isLP: kind === "pool",
+      isProgram: kind === "program",
+    };
+  });
 };

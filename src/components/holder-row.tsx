@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, Cpu, Droplets, Eye, Loader2, RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Cpu, Droplets, Eye, Link2, Loader2, RotateCw, Sprout } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CopyAddress } from "@/components/copy-address";
 import { Notice } from "@/components/notice";
@@ -21,10 +21,17 @@ import {
 import { formatRelativeTime } from "@/lib/format-time";
 import { summarizeTrades } from "@/lib/trades";
 import { cn } from "@/lib/utils";
-import type { AnalyzedHolder } from "@/types/holders";
+import type { Holder, WalletOrigin } from "@/types/holders";
+
+// A wallet this young has done little besides receive and hold.
+const NEW_WALLET_MAX_TXS = 25;
 
 type HolderRowProps = {
-  holder: AnalyzedHolder;
+  holder: Holder;
+  /** Undefined while origins are loading or when the lookup failed. */
+  origin: WalletOrigin | undefined;
+  /** Other top holders funded by the same wallet. */
+  sharedFunderCount: number;
   rank: number;
   mintAddress: string;
   currentPrice: number;
@@ -38,7 +45,15 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   return <h4 className="mb-3 text-sm font-medium">{children}</h4>;
 }
 
-export function HolderRow({ holder, rank, mintAddress, currentPrice, totalSupply }: HolderRowProps) {
+export function HolderRow({
+  holder,
+  origin,
+  sharedFunderCount,
+  rank,
+  mintAddress,
+  currentPrice,
+  totalSupply,
+}: HolderRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [showAllSells, setShowAllSells] = useState(false);
 
@@ -81,6 +96,10 @@ export function HolderRow({ holder, rank, mintAddress, currentPrice, totalSupply
     trade.unpricedBuys === 0 &&
     trade.tokensTransferredIn > 0;
 
+  const isNewWallet =
+    isWallet && origin?.txCount != null && origin.txCount <= NEW_WALLET_MAX_TXS;
+  const sharesFunder = isWallet && sharedFunderCount > 0;
+
   const visibleSells = trade ? (showAllSells ? trade.sells : trade.sells.slice(0, 3)) : [];
 
   return (
@@ -97,7 +116,7 @@ export function HolderRow({ holder, rank, mintAddress, currentPrice, totalSupply
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <CopyAddress address={holder.walletAddress} />
-            {(holder.isLP || holder.isProgram || holder.isSuspected || neverBought) && (
+            {(holder.isLP || holder.isProgram || sharesFunder || isNewWallet || neverBought) && (
               <div className="flex flex-wrap gap-1.5">
                 {holder.isLP && (
                   <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
@@ -111,10 +130,16 @@ export function HolderRow({ holder, rank, mintAddress, currentPrice, totalSupply
                     Program account
                   </Badge>
                 )}
-                {holder.isSuspected && (
+                {sharesFunder && (
                   <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
-                    <TriangleAlert aria-hidden />
-                    {holder.bundlingRisk} bundle risk ({holder.bundlingScore.toFixed(0)}/100)
+                    <Link2 aria-hidden />
+                    Same funder as {sharedFunderCount} other top holder{sharedFunderCount > 1 ? "s" : ""}
+                  </Badge>
+                )}
+                {isNewWallet && origin?.txCount != null && (
+                  <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+                    <Sprout aria-hidden />
+                    New wallet, {origin.txCount} transaction{origin.txCount > 1 ? "s" : ""}
                   </Badge>
                 )}
                 {neverBought && (
@@ -184,6 +209,18 @@ export function HolderRow({ holder, rank, mintAddress, currentPrice, totalSupply
                 <Stat label="Holding" value={formatCompact(holder.uiAmount)} />
                 <Stat label="Value" value={formatUsd(currentValue)} />
               </dl>
+            </Notice>
+          )}
+
+          {sharesFunder && origin?.funder && (
+            <Notice tone="negative" icon={Link2} title="Funded by the same wallet as other top holders">
+              <p>
+                This wallet&apos;s first transaction was paid for by{" "}
+                <CopyAddress address={origin.funder} className="align-baseline" />, which also funded{" "}
+                {sharedFunderCount} other top holder{sharedFunderCount > 1 ? "s" : ""}. That can mean
+                one person spreading a position across wallets. It can also be an exchange
+                withdrawal wallet, so check the funder on Solscan.
+              </p>
             </Notice>
           )}
 
