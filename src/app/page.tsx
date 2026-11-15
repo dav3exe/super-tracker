@@ -1,10 +1,9 @@
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TokenDashboard } from "@/components/token-dashboard";
-import { TokenProvider } from "@/context/token-context";
+import { Suspense } from "react";
 
 export default function Home() {
   return (
-    <TokenProvider>
       <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-6">
         <header className="flex h-16 items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
@@ -18,13 +17,15 @@ export default function Home() {
         </header>
 
         <main className="flex-1 pb-16">
-          <TokenDashboard />
+          {/* The dashboard reads the mint from the URL, which only exists at request time. */}
+          <Suspense fallback={<div className="min-h-[60dvh]" aria-busy />}>
+            <TokenDashboard />
+          </Suspense>
         </main>
 
         <footer className="border-t border-foreground/[0.06] py-6 text-xs text-muted-foreground">
-          Data from Birdeye, Helius and Jupiter. Scores are heuristics, not financial advice.
+          Data from Jupiter, Helius, GeckoTerminal and DexScreener. Scores are heuristics, not financial advice.
         </footer>
       </div>
-    </TokenProvider>
   );
 }

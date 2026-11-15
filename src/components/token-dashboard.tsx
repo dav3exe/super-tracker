@@ -3,6 +3,7 @@
 import { Activity, ChartCandlestick, Users } from "lucide-react";
 import { OrganicMarketCheck } from "@/components/organic-market-check";
 import { PriceChart } from "@/components/price-chart";
+import { TokenSafety } from "@/components/token-safety";
 import { TokenSearch } from "@/components/token-search";
 import { TokenSummary } from "@/components/token-summary";
 import { TopHolders } from "@/components/top-holders";
@@ -19,12 +20,12 @@ const CHECKS = [
   {
     icon: Activity,
     title: "Organic score",
-    body: "Fees, unique wallets, buy and sell balance and volume spikes, scored out of 100.",
+    body: "Wallet breadth, buy and sell balance, steady volume and turnover, scored out of 100.",
   },
   {
     icon: Users,
     title: "Top holders",
-    body: "Pools, bundled wallets and insiders flagged, with each holder's entry and PnL.",
+    body: "Pools, shared funders and never-bought wallets flagged, with each holder's entry and PnL.",
   },
 ];
 
@@ -94,6 +95,7 @@ export function TokenDashboard() {
             <PriceChart key={token.address} mintAddress={token.address} />
             <OrganicMarketCheck token={token} />
           </div>
+          <TokenSafety token={token} />
           <TopHolders
             key={token.address}
             mintAddress={token.address}

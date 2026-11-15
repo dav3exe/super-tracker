@@ -38,6 +38,9 @@ type HolderRowProps = {
   totalSupply: number | null;
 };
 
+const formatSupplyShare = (percent: number) =>
+  `${percent > 0 && percent < 0.01 ? "<0.01" : percent.toFixed(2)}%`;
+
 const formatTxDate = (timestamp: number) =>
   `${new Date(timestamp * 1000).toLocaleDateString()} (${formatRelativeTime(timestamp)})`;
 
@@ -82,6 +85,8 @@ export function HolderRow({
   );
 
   const currentValue = holder.uiAmount * currentPrice;
+  const supplyShare =
+    totalSupply && totalSupply > 0 ? (holder.uiAmount / totalSupply) * 100 : null;
   const hasBuys = Boolean(trade && trade.tokensBought > 0);
 
   // Only a complete history with no purchase of any kind supports this label.
@@ -153,8 +158,11 @@ export function HolderRow({
           </div>
 
           <div className="shrink-0 text-right">
-            <p className="text-sm font-semibold tabular-nums">{formatCompact(holder.uiAmount)}</p>
+            <p className="text-sm font-semibold tabular-nums">
+              {supplyShare !== null ? formatSupplyShare(supplyShare) : formatCompact(holder.uiAmount)}
+            </p>
             <p className="text-xs text-muted-foreground tabular-nums">
+              {supplyShare !== null && `${formatCompact(holder.uiAmount)} · `}
               {currentPrice > 0 ? formatUsd(currentValue) : "tokens"}
             </p>
           </div>

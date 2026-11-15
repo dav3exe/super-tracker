@@ -20,12 +20,22 @@ type StatProps = {
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: Tone;
+  /** Colours the hint, for a hint that is itself a gain or loss. */
+  hintTone?: Tone;
   size?: "sm" | "md";
   className?: string;
 };
 
 /** A labelled figure. Numbers use tabular figures so columns line up. */
-export function Stat({ label, value, hint, tone = "default", size = "sm", className }: StatProps) {
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = "default",
+  hintTone = "muted",
+  size = "sm",
+  className,
+}: StatProps) {
   return (
     <div className={cn("min-w-0", className)}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -38,7 +48,7 @@ export function Stat({ label, value, hint, tone = "default", size = "sm", classN
       >
         {value}
       </dd>
-      {hint && <dd className="mt-0.5 text-xs text-muted-foreground">{hint}</dd>}
+      {hint && <dd className={cn("mt-0.5 text-xs tabular-nums", toneClass[hintTone])}>{hint}</dd>}
     </div>
   );
 }
