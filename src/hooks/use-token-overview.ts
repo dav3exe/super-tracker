@@ -33,11 +33,14 @@ export const useActiveToken = () => {
   const raw = query.data?.data;
   const token: TokenOverview | undefined = isUsableToken(raw) ? raw : undefined;
 
+  // Data wins over the error flag: a failed background refresh keeps the last
+  // good token on screen instead of tearing the whole dashboard down.
   let status: ActiveTokenStatus = "idle";
   if (tokenAddress) {
-    if (query.isPending) status = "loading";
+    if (token) status = "ready";
+    else if (query.isPending) status = "loading";
     else if (query.isError) status = "error";
-    else status = token ? "ready" : "invalid";
+    else status = "invalid";
   }
 
   return { tokenAddress, token, status, query };

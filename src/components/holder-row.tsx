@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, Droplets, Eye, Loader2, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Cpu, Droplets, Eye, Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { CopyAddress } from "@/components/copy-address";
 import { Notice } from "@/components/notice";
@@ -27,6 +27,8 @@ type HolderRowProps = {
   mintAddress: string;
   currentPrice: number;
   mintCreatedAt: number | null;
+  /** False while the mint's age is still loading; the scan waits so it runs once. */
+  mintAgeSettled: boolean;
   totalSupply: number | null;
 };
 
@@ -40,27 +42,32 @@ export function HolderRow({
   mintAddress,
   currentPrice,
   mintCreatedAt,
+  mintAgeSettled,
   totalSupply,
 }: HolderRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [showAllSells, setShowAllSells] = useState(false);
 
+  // Pools and program accounts aren't traders, so their history is never scanned.
+  const isWallet = !holder.isLP && !holder.isProgram;
+
   const tradeArgs = {
     walletAddress: holder.walletAddress,
     mintAddress,
-    currentBalance: holder.uiAmount,
     mintCreatedAt,
     totalSupply,
   };
 
-  const { data: trade, isLoading: tradeLoading, isFetching: tradeFetching } = useTradeHistory({
+  const tradeQuery = useTradeHistory({
     ...tradeArgs,
-    enabled: expanded,
+    enabled: expanded && isWallet && mintAgeSettled,
   });
+  const trade = tradeQuery.data;
 
   const fullScan = useFullTradeHistory(tradeArgs);
   const isFullScanning = fullScan.isPending;
-  const isScanning = tradeLoading || tradeFetching || isFullScanning;
+  const isScanning =
+    expanded && isWallet && (!mintAgeSettled || tradeQuery.isFetching || isFullScanning);
 
   const currentValue = holder.uiAmount * currentPrice;
 
@@ -79,12 +86,18 @@ export function HolderRow({
       ? (totalUsdPnl / trade.usdSpent) * 100
       : null;
 
-  // No market buy found after a complete scan: tokens arrived some other way.
+  // Only a finished, successful scan with no buy of any kind supports this
+  // label. A failed or partial scan says nothing about how the tokens arrived.
   const isInsider =
     expanded &&
     !isScanning &&
-    !holder.isLP &&
-    (!trade || (trade.scanIncomplete === false && trade.tokensBought === 0));
+    isWallet &&
+    trade !== undefined &&
+    !trade.scanIncomplete &&
+    trade.tokensBought === 0 &&
+    trade.nonSolBuys === 0;
+
+  const hasAnyBuy = Boolean(trade && (trade.tokensBought > 0 || trade.nonSolBuys > 0));
 
   const visibleSells = trade ? (showAllSells ? trade.sells : trade.sells.slice(0, 3)) : [];
 
@@ -102,7 +115,7 @@ export function HolderRow({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <CopyAddress address={holder.walletAddress} />
-            {(holder.isLP || holder.isSuspected || isInsider) && (
+            {(holder.isLP || holder.isProgram || holder.isSuspected || isInsider) && (
               <div className="flex flex-wrap gap-1.5">
                 {holder.isLP && (
                   <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
@@ -110,7 +123,13 @@ export function HolderRow({
                     Liquidity pool
                   </Badge>
                 )}
-                {holder.isSuspected && !holder.isLP && (
+                {holder.isProgram && (
+                  <Badge variant="outline" className="border-white/15 bg-white/5 text-muted-foreground">
+                    <Cpu aria-hidden />
+                    Program account
+                  </Badge>
+                )}
+                {holder.isSuspected && (
                   <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
                     <TriangleAlert aria-hidden />
                     {holder.bundlingRisk} bundle risk ({holder.bundlingScore.toFixed(0)}/100)
@@ -154,12 +173,12 @@ export function HolderRow({
             <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <Loader2 aria-hidden className="size-4 animate-spin" />
               {isFullScanning
-                ? "Scanning the wallet's full history. Older wallets can take a while."
+                ? "Scanning older history, up to 5,000 more swaps. This can take a while."
                 : "Scanning the wallet's last 500 swaps…"}
             </p>
           )}
 
-          {!isScanning && holder.isLP && (
+          {holder.isLP && (
             <Notice tone="info" icon={Droplets} title="This is the trading pool, not a holder">
               <p>
                 The pool holds tokens so people can buy and sell. More tokens in the pool means
@@ -172,11 +191,48 @@ export function HolderRow({
             </Notice>
           )}
 
-          {!isScanning && trade?.scanIncomplete && (
-            <Notice tone="warning" title="No buy found in the last 500 swaps">
+          {holder.isProgram && (
+            <Notice icon={Cpu} title="Held by an on-chain program, not a person">
               <p>
-                This wallet may have bought a long time ago. Entry price and PnL stay incomplete
-                until you load the full history.
+                This account belongs to a program such as a token locker, vesting contract or
+                staking pool. It isn&apos;t one of the known trading pools, so check what it is on
+                Solscan before reading anything into it.
+              </p>
+              <dl className="mt-3 grid grid-cols-2 gap-4 sm:max-w-xs">
+                <Stat label="Holding" value={formatCompact(holder.uiAmount)} />
+                <Stat label="Value" value={formatUsd(currentValue)} />
+              </dl>
+            </Notice>
+          )}
+
+          {!isScanning && tradeQuery.isError && (
+            <Notice tone="negative" title="Couldn't read this wallet's trades">
+              <p>The lookup failed, so there is no entry or PnL to show yet.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => void tradeQuery.refetch()}
+              >
+                <RotateCw aria-hidden />
+                Try again
+              </Button>
+            </Notice>
+          )}
+
+          {!isScanning && trade?.scanIncomplete && trade.resume && (
+            <Notice
+              tone="warning"
+              title={
+                hasAnyBuy
+                  ? "Only part of this wallet's history was scanned"
+                  : "No buy found in the swaps scanned so far"
+              }
+            >
+              <p>
+                {hasAnyBuy
+                  ? "Older buys or sells may be missing, so entry price and PnL can change."
+                  : "This wallet may have bought a long time ago. Entry price and PnL stay incomplete until more history is loaded."}
                 {trade.sells.length > 0 &&
                   ` ${trade.sells.length} sell${trade.sells.length > 1 ? "s" : ""} found so far.`}
               </p>
@@ -184,21 +240,24 @@ export function HolderRow({
                 variant="outline"
                 size="sm"
                 className="mt-3 border-warning/40 text-warning hover:bg-warning/10 hover:text-warning"
-                onClick={() =>
-                  fullScan.mutate({
-                    resumeFromSignature: trade.resumeFromSignature,
-                    previousSells: trade.rawSells,
-                  })
-                }
+                onClick={() => trade.resume && fullScan.mutate(trade.resume)}
               >
-                Load full history
+                Load more history
               </Button>
             </Notice>
           )}
 
-          {fullScan.isError && (
-            <Notice tone="negative" title="The full history scan failed">
-              The wallet lookup stopped partway. Try loading the full history again.
+          {fullScan.isError && !isScanning && (
+            <Notice tone="negative" title="The history scan failed">
+              The wallet lookup stopped partway. Try loading more history again.
+            </Notice>
+          )}
+
+          {!isScanning && trade && !trade.scanIncomplete && trade.tokensBought === 0 && trade.nonSolBuys > 0 && (
+            <Notice tone="info" title="Bought without spending SOL directly">
+              This wallet got the token through {trade.nonSolBuys} swap
+              {trade.nonSolBuys > 1 ? "s" : ""} paid in another token, such as USDC or wrapped SOL.
+              Those aren&apos;t priced yet, so there is no entry price or PnL.
             </Notice>
           )}
 
@@ -343,7 +402,7 @@ export function HolderRow({
             </>
           )}
 
-          {!holder.isLP && <WalletOverviewPanel walletAddress={holder.walletAddress} />}
+          {isWallet && <WalletOverviewPanel walletAddress={holder.walletAddress} />}
         </CollapsibleContent>
       </li>
     </Collapsible>

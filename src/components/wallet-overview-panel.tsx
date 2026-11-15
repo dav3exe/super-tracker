@@ -1,8 +1,11 @@
 "use client";
 
+import { RotateCw } from "lucide-react";
+import { useState } from "react";
 import { Notice } from "@/components/notice";
 import { Stat, StatGrid, pnlTone } from "@/components/stat";
 import { TokenLogo } from "@/components/token-logo";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWalletOverview } from "@/hooks/use-wallet-overview";
 import { formatCompact, formatSignedPct, formatSignedUsd, formatUsd } from "@/lib/format";
@@ -10,7 +13,13 @@ import { cn } from "@/lib/utils";
 
 /** The holder's whole wallet: value, top holdings and PnL across all tokens. */
 export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }) {
-  const { data, isPending, isError } = useWalletOverview(walletAddress, true);
+  // Reading a whole wallet costs far more requests than the rest of the row,
+  // so it only runs when asked for.
+  const [requested, setRequested] = useState(false);
+  const { data, isLoading, isError, isFetching, refetch } = useWalletOverview(
+    walletAddress,
+    requested
+  );
 
   return (
     <section aria-labelledby={`wallet-${walletAddress}`} className="space-y-3">
@@ -19,16 +28,31 @@ export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }
         <span className="ml-2 font-normal text-muted-foreground">all tokens, not just this one</span>
       </h4>
 
-      {isPending && (
+      {!requested && !data && (
+        <div className="glass-inset flex flex-wrap items-center justify-between gap-3 rounded-xl p-3.5">
+          <p className="text-sm text-muted-foreground">
+            Wallet value, largest holdings and trading PnL over the last year.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setRequested(true)}>
+            Load wallet
+          </Button>
+        </div>
+      )}
+
+      {isLoading && (
         <div className="grid gap-3 sm:grid-cols-2" aria-busy>
           <Skeleton className="h-40 rounded-xl bg-white/[0.04]" />
           <Skeleton className="h-40 rounded-xl bg-white/[0.04]" />
         </div>
       )}
 
-      {isError && (
+      {isError && !isFetching && (
         <Notice tone="negative" title="Couldn't load this wallet">
-          The wallet lookup failed. Collapse and reopen the row to try again.
+          <p>The wallet lookup failed.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
+            <RotateCw aria-hidden />
+            Try again
+          </Button>
         </Notice>
       )}
 
@@ -72,7 +96,12 @@ export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }
               {data.pnlWindows.map((w) => (
                 <li key={w.windowLabel} className="py-2.5">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm">{w.windowLabel}</span>
+                    <span className="text-sm">
+                      {w.windowLabel}
+                      {w.incomplete && (
+                        <span className="ml-1.5 text-xs text-warning">latest 2,000 swaps only</span>
+                      )}
+                    </span>
                     <span className={cn("text-sm font-semibold tabular-nums", w.totalUsd >= 0 ? "text-positive" : "text-negative")}>
                       {formatSignedUsd(w.totalUsd)}
                       {w.totalPct !== null && (

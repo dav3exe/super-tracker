@@ -7,10 +7,14 @@ export interface Holder {
   tokenAccount: string;
   walletAddress: string;
   uiAmount: number;
+  /** The tokens sit in a known AMM's liquidity pool. */
   isLP: boolean;
+  /** Held by some other on-chain program (locker, vesting, staking), not a person. */
+  isProgram: boolean;
 }
 
-export type BundlingRisk = "LP" | "High" | "Medium" | "Low";
+/** "Excluded" covers pools and program accounts, which can't be bundled wallets. */
+export type BundlingRisk = "Excluded" | "High" | "Medium" | "Low";
 
 export interface AnalyzedHolder extends Holder {
   bundlingScore: number;
