@@ -80,7 +80,7 @@ function ReliabilityNote({ ageHours, window }: { ageHours: number | null; window
 
 const verdictStyle = {
   "Highly Organic": { text: "text-positive", bar: "bg-positive" },
-  "Moderately Organic": { text: "text-warning", bar: "bg-warning" },
+  "Mixed Signals": { text: "text-warning", bar: "bg-warning" },
   "Likely Inorganic": { text: "text-negative", bar: "bg-negative" },
 } as const;
 

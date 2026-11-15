@@ -105,12 +105,26 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
             <Stat
               label="Wallets in same-block groups"
               value={analysis.groupedWallets.size}
-              tone={analysis.groupedWallets.size > 0 ? "warning" : "default"}
             />
             <Stat
               label="Supply those groups bought"
               value={analysis.groups.length > 0 ? formatShare(analysis.groupedShare) : "None"}
-              tone={(analysis.groupedShare ?? 0) >= 5 ? "negative" : "default"}
+              tone={
+                (analysis.groupedShare ?? 0) >= 5
+                  ? "negative"
+                  : (analysis.groupedShare ?? 0) >= 1
+                    ? "warning"
+                    : "default"
+              }
+              hint={
+                analysis.groups.length === 0
+                  ? undefined
+                  : (analysis.groupedShare ?? 0) >= 5
+                    ? "A large share for coordinated wallets"
+                    : (analysis.groupedShare ?? 0) >= 1
+                      ? "Worth a look"
+                      : "A small share"
+              }
             />
           </StatGrid>
 

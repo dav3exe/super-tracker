@@ -22,7 +22,7 @@ const MIN_TRADES = 20;
 const MIN_TRADERS = 5;
 const MIN_VOLUME_USD = 100;
 
-export type OrganicLabel = "Highly Organic" | "Moderately Organic" | "Likely Inorganic";
+export type OrganicLabel = "Highly Organic" | "Mixed Signals" | "Likely Inorganic";
 
 export interface OrganicSignal {
   key: "breadth" | "balance" | "steadiness" | "turnover";
@@ -207,7 +207,7 @@ export const scoreOrganicMarket = (token: TokenOverview, nowSeconds: number): Or
   return {
     status: "scored",
     score,
-    label: score >= 70 ? "Highly Organic" : score >= 45 ? "Moderately Organic" : "Likely Inorganic",
+    label: score >= 70 ? "Highly Organic" : score >= 45 ? "Mixed Signals" : "Likely Inorganic",
     window,
     ageHours,
     signals,
