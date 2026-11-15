@@ -1,134 +1,97 @@
 # Session handoff: Super Tracker
 
-Last updated: 15 November 2026. Branch `feat/nextjs-migration`, commit `59340b3`.
+Last updated: 15 November 2026. Everything below is merged into the local `dev` branch. `dev` is not pushed.
 
 ## 1. What the project is
 
 Super Tracker is a Solana memecoin analysis tool. In the owner's words: save memecoin traders time. Whatever they would check across several sites, they get by pasting one token address here.
 
-For a pasted mint address, the page shows:
+The repo is `github.com/dav3exe/super-tracker` and is **public**. See [README.md](README.md) for the feature list, data sources, API routes and setup.
 
-- **Token summary and price chart:** name, logo, price, market cap, liquidity, and candlesticks from 1 minute to 1 week (Birdeye).
-- **Organic market score (0–100):** four signals.
-  - Fees compared with market cap: up to 30 points.
-  - Unique wallets per $1k of volume: up to 30 points.
-  - Buy and sell balance: up to 20 points.
-  - 1m compared with 5m volume (spike detection): up to 20 points.
-
-  It also catches Birdeye's "backfilled" windows on very new tokens and warns the user. The thresholds are heuristics and haven't been tested against real data.
-- **Top 10 holders:**
-  - Each holder can be a liquidity pool, a bundled wallet (with a bundle-risk score) or a possible insider (no market buy found).
-  - Expanding a holder shows their entry, current position, PnL, every sell with a Solscan link, and the rest of their wallet: value, largest holdings, and PnL over 1, 3, 6 and 12 months (Helius and Jupiter).
-
-The repo is `github.com/dav3exe/super-tracker` and is **public**.
-
-## 2. Stack and structure
-
-- Next.js 16.4 (App Router, Turbopack, `cacheComponents` and `partialPrefetching` on, as the starter sets them), React 19.3, TypeScript strict.
-- Tailwind CSS 4, shadcn/ui (style `radix-nova`, the `cn` package), lucide icons, sonner for toasts.
-- TanStack React Query 5 (key factory in `src/lib/query-keys.ts`), axios, lightweight-charts 5.
-- Dark-only theme. Near-black base, lime accent `oklch(0.91 0.21 125)` (the original `hsl(75 94% 57%)`), frosted glass panels (the `glass` and `glass-inset` utilities in `src/app/globals.css`) over a fixed ambient glow. The owner asked for the glass look explicitly.
+## 2. Structure
 
 ```
 src/
-  app/          layout, page, providers (React Query, tooltip, toaster), error, not-found, globals.css
-  components/   token-dashboard, token-search, token-summary, price-chart, organic-market-check,
-                top-holders, holder-row, wallet-overview-panel, panel, stat, notice, copy-address, token-logo
-  components/ui shadcn components
-  context/      token-context (only the submitted address)
-  hooks/        use-token-overview (useActiveToken), use-price-chart, use-top-holders,
-                use-trade-history, use-wallet-overview
-  services/     token-overview, price-chart, top-holders, wallet-overview (the API logic)
-  lib/          birdeye and helius clients, format, format-time, token-validation, query-keys,
-                organic/safe-metrics, organic/detect-organic-market
-  types/        birdeye, helius, holders
+  app/            layout, page, providers, error, not-found, globals.css
+  app/api/        Route Handlers: tokens/[mint] (+ chart, holders, holders/origins),
+                  wallets/[address] (trades, overview)
+  server/         env, errors, shared handler (api.ts), rate limit, http, helius
+  server/services token-overview, price-chart, sol-price, top-holders, holder-origins,
+                  wallet-history, trade-history, wallet-overview
+  schemas/        Zod: address, token-search
+  services/       thin browser functions that call the app's own /api routes
+  hooks/          use-token (URL state), use-token-overview, use-price-chart, use-top-holders,
+                  use-trade-history, use-wallet-overview, use-theme
+  lib/            api-client, trades (holder summary), organic-score, format, format-time,
+                  theme, query-keys
+  components/     dashboard, search, summary, safety, chart, score, holders, holder row,
+                  wallet panel, theme toggle, shared panel/stat/notice
+  types/          token, chart, holders, trades, wallet
 ```
 
-Token state comes from one query. `useActiveToken()` returns `{ token, status: idle | loading | error | invalid | ready }` from a single Birdeye overview request. The chart and holders mount only when the status is `ready`.
+Rules the code follows:
 
-## 3. What has been done
+- The browser never calls a data provider. It calls `/api`, and the keys stay on the server.
+- Every route goes through `handle()` in `src/server/api.ts`: rate limit, Zod validation, `{ data }` or `{ message, code }`.
+- Provider calls are cached with `"use cache"` and `cacheLife`, and responses carry CDN cache headers.
+- A holder's trades are read from the before and after balances of each transaction, not from its list of transfers.
+- The mint being analyzed lives in the URL (`/?mint=`).
 
-1. **Reviewed the original Vite app** and confirmed the vision with the owner.
-2. **Migrated Vite to Next.js 16 App Router.**
-   - Removed React Router, react-helmet, the theme context, and the copied `vercel.json` (it pointed at an unrelated "eventra" backend).
-   - Removed dead code: `lol.tsx`, `BitqueryChart.tsx` (which held a hardcoded token) and `useEntryPrice`.
-   - Typed every API response, so there's no `any`. Renamed files to kebab-case.
-3. **Redesigned the UI** using the `impeccable` and `frontend-design` skills.
-   - Glass panels, a structured holder list, signal meters, and loading, empty and error states throughout.
-   - Readable tiny prices (`0.0₅2405`), copy-address with a toast, and a mobile-first layout.
-4. **Fixed bugs found during the migration.**
-   - Birdeye rejected the lowercase interval codes `1h/4h/1d/1w` with a 400. They're now `1H/4H/1D/1W`.
-   - "Load full history" dropped the sells the quick scan had found. The full scan is now a mutation that keeps them (`rawSells`) and writes into the quick scan's cache entry.
-   - The trade-history query key now includes its inputs (`currentBalance`, `mintCreatedAt`, `totalSupply`).
-   - Negative unrealised PnL showed a `+` sign.
-   - Mouse-wheel zoom on the chart trapped page scroll. It's now off; drag and pinch still work.
-5. **Renamed env vars** to `NEXT_PUBLIC_BIRDEYE_API_URL`, `NEXT_PUBLIC_BIRDEYE_API_KEY` and `NEXT_PUBLIC_HELIUS_API_KEY`. Added `.env.example` and a README. Wired `@tanstack/eslint-plugin-query` into ESLint.
+## 3. What was done on 15 November 2026
 
-### Verification at commit `59340b3`
+Each item was its own branch, merged into `dev`.
 
-- `npx tsc --noEmit`, `npm run lint` and `npm run build`: all pass.
-- Checked in the browser at 1440px, 800px and 375px: no sideways scroll.
-- Tested with real data:
-  - BONK: summary, chart and the 15m and 1H intervals.
-  - A small pump.fun token: holders, LP and bundle badges, an expanded insider holder, and the whole-wallet panel.
-  - The EVM-address and malformed-address error messages.
-- **Untested:**
-  - The holder detail with real trades (entry, position, PnL, sells table, "Load full history"). Every holder opened was an insider.
-  - Full keyboard-only and screen-reader passes.
+1. **`fix/data-layer-safety`**: RPC errors throw instead of reading as empty data; holder owners classified in one call instead of scanning every token account; known AMM pools recognised; scans capped and cancellable; the insider label only after a complete, successful read; the whole-wallet panel on demand; the `getAssetsByOwner` option that returned nothing fixed; a failed background refresh no longer wipes the page.
+2. **`feat/light-mode`**: brighter dark theme, an icy light theme, a remembered toggle, theme-aware chart and toasts.
+3. **`feat/server-data-layer`**: all data behind Route Handlers; Jupiter for the overview, DexScreener for links, GeckoTerminal for candles with Birdeye as fallback; trades from Helius `getTransactionsForAddress` filtered by mint (about 10 credits instead of 500); SOL priced on the day of each trade; wallet PnL by average cost with unmatched sells reported separately; axios and the browser-side API clients removed.
+4. **`fix/number-accuracy`**: two format bugs fixed; Vitest added with tests for formatting, the trade summary and trade classification.
+5. **`feat/score-and-clusters`**: new organic score (four measured signals, a window that matches the token's real age, no score for a token that is barely trading); the balance-similarity "bundle risk" replaced by a lookup of who funded each top holder's wallet.
+6. **`feat/product-gaps`**: safety checks panel, holder share of supply, shareable URL, search form on React Hook Form and Zod, fuller token header.
 
-## 4. Planned fixes, in priority order
+### Verification
 
-Each was confirmed live or found in code review. None is fixed yet.
+- `npx tsc --noEmit`, `npm run lint`, `npm test` (37 tests) and `npm run build` pass on `dev`.
+- Checked live against real tokens: overview, chart, holders, pool labelling, holder origins, a holder's trades (SOL and stablecoin buys, sells), the wallet overview, the shared link, the back button, and the search form's empty, EVM, malformed, padded and double-submit cases.
+- Looked at in both themes, and at 375px in light mode with no sideways scroll.
+- Each route's bad-input and not-found responses were checked with curl.
 
-1. **Unbounded Helius scans on large tokens (urgent: burns credits).**
-   - `getPoolAddressesForMint` pages through every token account (1000 per page), with a `getMultipleAccounts` call per page.
-   - `getMintCreationTimestamp` pages through every signature of the mint.
-   - On BONK this made hundreds of requests and only stopped on a page reload.
-   - Fix: cap the work, identify pools another way (e.g. the program owner of the top accounts only), and make both scans cancellable.
-   - Also check whether `getMultipleAccounts` accepts 1000 keys. The RPC limit is believed to be 100, in which case pool detection fails without an error.
-2. **Move the API calls behind Route Handlers** (`app/api/**/route.ts`) so the keys stay on the server. Today the `NEXT_PUBLIC_*` keys ship in the browser bundle.
-3. **SOL price is always the fallback.** Jupiter `price/v3?ids=SOL` returns `{}` (confirmed). Use the wSOL mint `So11111111111111111111111111111111111111112`. The cached SOL price also never refreshes during a session.
-4. **USD accuracy.**
-   - Entry price, USD spent, realised PnL and entry market cap all use today's SOL price, not the price at trade time.
-   - SOL spent is computed two ways. `buildTradeHistory` sums every outgoing transfer, including fees, tips and rent. `getWalletPnlWindow` takes the largest single transfer. Pick one.
-5. **Total supply is never loaded**, so the entry market cap never shows, and the bundling ownership ratio measures shares of the top 10 instead of total supply.
-6. **Birdeye free-tier 429s** when the overview and chart requests fire together. Retry recovers; consider spacing or server-side caching.
-7. **Misleading data in the UI.**
-   - "Stage: Very New" shows when the token's age is unknown (age defaults to 0).
-   - The wallet panel shows "Tokens held 0" and a wallet value that leaves out the searched token.
-8. **Efficiency.** The four PnL windows each re-scan from the newest transaction. Use one scan back to one year, split into the four windows.
-9. **Rule compliance.** Move the search form to React Hook Form + Zod.
-10. **Security cleanup.**
-    - Rotate the Birdeye, Helius and Bitquery keys; the owner will do this. `.env` is in public history (commits `2853898` and `0858952`), and the Bitquery token is in history too.
-    - A history rewrite needs the owner's explicit yes and a force-push. It doesn't undo a leak, so it hasn't been done.
+### Not verified
 
-**Later, not fixes:**
-- URL state (`?mint=`) so an analysis can be shared.
-- Calibrate the organic-score thresholds against labelled tokens.
-- Larger touch targets for the chart toggles: they're 28px; 44px is the recommendation.
-- Decide whether to turn the React Compiler back on (`reactCompiler` in `next.config.ts`).
+- "Load more history" (needs a wallet with more than 500 moves of one token).
+- A token where top holders do share a funder; the grouping is unit tested but was not seen live.
+- The non-SOL swap notice and the program-account badge with real data.
+- Error mapping in a production build. In development a provider failure inside a cached function keeps its name and maps to 502; a production build may strip it and return a plain 500.
+- Behaviour on Vercel: function duration for the wallet overview (measured 3 to 6 seconds locally), and how well the in-memory cache and rate limit hold across serverless instances.
+- Full keyboard-only and screen-reader passes.
+
+## 4. Open items
+
+1. **Rotate the keys.** The Birdeye, Helius and Bitquery keys are in public git history (commits `2853898` and `0858952`). The owner will do this. A history rewrite needs the owner's explicit yes and does not undo the leak.
+2. **Vercel environment.** Add `HELIUS_API_KEY` (and optionally `BIRDEYE_API_KEY`, `BIRDEYE_API_URL`); remove the old `NEXT_PUBLIC_*` variables.
+3. **Rate limit and cache are per instance.** For a real global limit, move the counter to a shared store such as Upstash Redis.
+4. **Not checked by the app:** whether liquidity is locked or burned; same-slot launch buys (true bundle detection); the creator's past tokens beyond the count.
+5. **Score thresholds** in `src/lib/organic-score.ts` and `src/components/token-safety.tsx` are rules of thumb. They have not been fitted to labelled tokens.
+6. **Funder check limits.** Wallets with 1,000 or more transactions are skipped. A shared funder can be an exchange withdrawal wallet, and the UI says so.
+7. **Trades under about 0.003 SOL** are read as transfers, because that is the size of a fee plus token-account rent.
+8. **Unpriced swaps.** Buys paid in a token other than SOL, USDC or USDT are counted but not priced.
+9. **Chart toggles are 28px tall**; 44px is the touch-target recommendation.
+10. **No tests for the Route Handlers or components.** The pure logic is covered.
+11. `reactCompiler` in `next.config.ts` is still off.
 
 ## 5. How to run
 
 ```bash
 npm install
-cp .env.example .env   # fill in the keys
+cp .env.example .env   # fill in HELIUS_API_KEY
 npm run dev            # http://localhost:3000
 ```
 
-Checks: `npx tsc --noEmit`, `npm run lint`, `npm run build`. The browser preview config is in `.claude/launch.json` (port 3000).
-
-For testing, use a small token, not BONK, until fix 1 lands, or each search spends a lot of Helius credits.
+Checks: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
 
 ## 6. Git state and owner preferences
 
-- **Branches:** work is on `feat/nextjs-migration`, which isn't pushed. `main` still holds the old Vite app.
-- **Backup:** `stash@{0}` holds the pre-migration Vite work.
-- **Commits:**
-  - Commits are in the owner's name only, with no Claude attribution lines.
-  - Check `git log --format='%an <%ae>'` before any push.
-- **Branching:** use feature branches, and never commit straight to `main`.
-- **Way of working:**
-  - One milestone at a time, waiting for review before the next.
-  - Run tsc, lint and build before handing over, and say what was run.
-  - The owner plans to agree the order of the fixes above before work starts.
+- **Branches:** `dev` (local) holds all of the above. `main` and `origin/dev` are unchanged. Nothing has been pushed.
+- **Backup:** `stash@{0}` still holds the pre-migration Vite work.
+- **Commits:** in the owner's name only, with no Claude attribution lines. Check `git log --format='%an <%ae>'` before any push.
+- **Branching:** feature branches merged into `dev`; never commit straight to `main`.
+- **Constraint:** everything runs on free API tiers. Count Helius credits for any new feature.

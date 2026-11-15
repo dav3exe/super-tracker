@@ -2,13 +2,17 @@
 
 Solana memecoin analysis on one page. Paste a token mint address and get:
 
-- **Price chart**: candles from 1 minute to 1 week, plus price, market cap and liquidity (Birdeye).
-- **Organic market score**: 0–100 from fee activity, trader diversity, buy/sell balance and volume consistency.
-- **Top 10 holders**: liquidity pools, bundled wallets and possible insiders flagged; each holder's entry, sells, PnL and whole-wallet overview (Helius, Jupiter).
+- **Token header**: price and 24h change, market cap, liquidity, 24h volume, holders, age and links.
+- **Price chart**: the latest 500 candles at 1m, 5m, 15m, 1H, 4H or 1D.
+- **Organic market score**: 0–100 from wallet breadth, buy and sell balance, steady volume and volume against liquidity. A rule of thumb, not a verdict.
+- **Safety checks**: mint and freeze authority, largest holders, the creator's holding and history, liquidity depth.
+- **Top 10 holders**: pools and program accounts labelled, holders that share a funding wallet flagged, each holder's share of supply, entry, sells and PnL, and a whole-wallet overview on demand.
+
+An analysis lives in the URL (`/?mint=<address>`), so it can be shared and survives a refresh. Light and dark themes.
 
 ## Stack
 
-Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui, TanStack React Query, lightweight-charts.
+Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui, TanStack React Query, React Hook Form, Zod, lightweight-charts, Vitest.
 
 ## Setup
 
@@ -18,17 +22,50 @@ cp .env.example .env   # then fill in your keys
 npm run dev            # http://localhost:3000
 ```
 
-| Variable | Used for |
-| --- | --- |
-| `NEXT_PUBLIC_BIRDEYE_API_URL` | Birdeye base URL, e.g. `https://public-api.birdeye.so` |
-| `NEXT_PUBLIC_BIRDEYE_API_KEY` | Token overview and OHLCV |
-| `NEXT_PUBLIC_HELIUS_API_KEY` | Holders, wallet history, portfolio |
+| Variable | Required | Used for |
+| --- | --- | --- |
+| `HELIUS_API_KEY` | Yes | Holders, wallet history, portfolio |
+| `BIRDEYE_API_KEY` | No | Fallback chart source |
+| `BIRDEYE_API_URL` | No | Defaults to `https://public-api.birdeye.so` |
 
-> These keys are currently read in the browser, so they are visible to anyone using the site. Moving the API calls into Route Handlers is the next planned step.
+The keys are read only on the server. The browser calls this app's own `/api` routes.
+
+## Data sources
+
+| Data | Source | Key | Cost |
+| --- | --- | --- | --- |
+| Price, supply, safety facts, trading stats | Jupiter Tokens v2 | None | Free |
+| Website and social links | DexScreener | None | Free |
+| Candles | GeckoTerminal, then Birdeye | None / optional | Free (30 calls a minute) |
+| SOL price, now and by day | Jupiter, GeckoTerminal | None | Free |
+| Top holders and who owns them | Helius RPC | Required | 3 credits |
+| Who funded each top holder | Helius RPC | Required | Up to about 40 credits |
+| One holder's trades in the token | Helius `getTransactionsForAddress` | Required | About 10 credits |
+| Whole-wallet overview | Helius DAS and `getTransactionsForAddress` | Required | Up to about 110 credits |
+
+Provider responses are cached on the server and at the CDN, so repeat views of the same token cost little or nothing.
+
+## API
+
+Every route is a public `GET`, validates its input with Zod, and is rate limited per client. Success is `{ data }`; failure is `{ message, code }`.
+
+| Route | Returns |
+| --- | --- |
+| `/api/tokens/:mint` | Token overview |
+| `/api/tokens/:mint/chart?interval=15m` | Candles |
+| `/api/tokens/:mint/holders` | Top holders, classified |
+| `/api/tokens/:mint/holders/origins` | Each holder's funder and shared-funder groups |
+| `/api/wallets/:address/trades?mint=…&cursor=…` | A holder's trades in one token |
+| `/api/wallets/:address/overview` | Holdings and a year of trading PnL |
 
 ## Scripts
 
 - `npm run dev`: development server
 - `npm run build`: production build
 - `npm run lint`: ESLint
+- `npm test`: unit tests
 - `npx tsc --noEmit`: type check
+
+## Deploying
+
+Set `HELIUS_API_KEY` (and optionally the Birdeye variables) in the host's environment settings. The old `NEXT_PUBLIC_*` variables are no longer read and should be removed.
