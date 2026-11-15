@@ -14,7 +14,7 @@ const CHECKS = [
   {
     icon: ChartCandlestick,
     title: "Price chart",
-    body: "Candles from 1 minute to 1 week, with price, market cap and liquidity.",
+    body: "Candles from 1 minute to 1 day, with price, market cap and liquidity.",
   },
   {
     icon: Activity,
@@ -94,7 +94,12 @@ export function TokenDashboard() {
             <PriceChart key={token.address} mintAddress={token.address} />
             <OrganicMarketCheck token={token} />
           </div>
-          <TopHolders key={token.address} mintAddress={token.address} currentPrice={token.price} />
+          <TopHolders
+            key={token.address}
+            mintAddress={token.address}
+            currentPrice={token.price}
+            totalSupply={token.totalSupply}
+          />
         </div>
       )}
     </div>

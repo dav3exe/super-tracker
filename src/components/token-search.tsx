@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToken } from "@/context/token-context";
 import { useActiveToken } from "@/hooks/use-token-overview";
-import { getMintAddressError } from "@/lib/token-validation";
+import { solanaAddressSchema } from "@/schemas/address";
 import { cn } from "@/lib/utils";
 
 export function TokenSearch() {
@@ -17,21 +17,22 @@ export function TokenSearch() {
   const inputId = useId();
   const messageId = useId();
 
+  // The server's message says what went wrong: not a token, a provider down, rate limited.
   const lookupError =
-    status === "invalid"
-      ? "No price or liquidity found for this address. It may not be a token, or it isn't trading yet."
-      : status === "error"
-        ? "Couldn't load this token. Check your connection and try again."
-        : null;
+    status === "invalid" || status === "error"
+      ? query.error instanceof Error
+        ? query.error.message
+        : "Couldn't load this token. Try again in a moment."
+      : null;
   const error = formatError ?? lookupError;
   const isLoading = status === "loading";
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const address = value.trim();
-    const message = getMintAddressError(address);
-    setFormatError(message);
-    if (message) return;
+    const parsed = solanaAddressSchema.safeParse(value);
+    setFormatError(parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check the address."));
+    if (!parsed.success) return;
+    const address = parsed.data;
 
     if (address === tokenAddress && status === "error") {
       void query.refetch();

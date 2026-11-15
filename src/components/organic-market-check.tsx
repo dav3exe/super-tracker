@@ -5,7 +5,39 @@ import { Panel } from "@/components/panel";
 import { detectOrganicMarket } from "@/lib/organic/detect-organic-market";
 import { getBuySellPressure, getSafeMetrics } from "@/lib/organic/safe-metrics";
 import { cn } from "@/lib/utils";
-import type { TokenOverview } from "@/types/birdeye";
+import type { TokenOverview as ScorerInput } from "@/lib/organic/safe-metrics";
+import type { TokenOverview, WindowStats } from "@/types/token";
+
+const volumeOf = (stats: WindowStats | null) =>
+  stats ? stats.buyVolume + stats.sellVolume : undefined;
+
+// The 6h window stands in for the scorer's 4h slot until the score is reworked.
+const toScorerInput = (token: TokenOverview): ScorerInput => {
+  const { "5m": m5, "1h": h1, "6h": h6, "24h": h24 } = token.stats;
+  return {
+    v5mUSD: volumeOf(m5),
+    v1hUSD: volumeOf(h1),
+    v4hUSD: volumeOf(h6),
+    v24hUSD: volumeOf(h24),
+    vBuy5mUSD: m5?.buyVolume,
+    vBuy1hUSD: h1?.buyVolume,
+    vBuy4hUSD: h6?.buyVolume,
+    vBuy24hUSD: h24?.buyVolume,
+    vSell5mUSD: m5?.sellVolume,
+    vSell1hUSD: h1?.sellVolume,
+    vSell4hUSD: h6?.sellVolume,
+    vSell24hUSD: h24?.sellVolume,
+    v5mChangePercent: m5 ? 0 : null,
+    v1hChangePercent: h1 ? 0 : null,
+    v4hChangePercent: h6 ? 0 : null,
+    v24hChangePercent: h24 ? 0 : null,
+    uniqueWallet5m: m5?.traders,
+    uniqueWallet1h: h1?.traders,
+    uniqueWallet4h: h6?.traders,
+    uniqueWallet24h: h24?.traders,
+    createdUnixTime: token.createdAt ?? undefined,
+  };
+};
 
 // ─── Signal row ──────────────────────────────────────────────────────────────
 
@@ -116,7 +148,7 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
     );
   }
 
-  const metrics = getSafeMetrics(token);
+  const metrics = getSafeMetrics(toScorerInput(token));
   const buySellBalance = getBuySellPressure(metrics.buy, metrics.sell);
   const result = detectOrganicMarket({
     volume: metrics.volume,

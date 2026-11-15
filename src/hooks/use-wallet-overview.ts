@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import { getWalletOverview } from "@/services/wallet-overview";
 
@@ -12,5 +13,5 @@ export const useWalletOverview = (walletAddress: string, enabled: boolean) =>
     enabled: !!walletAddress && enabled,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: 1,
+    retry: shouldRetry,
   });

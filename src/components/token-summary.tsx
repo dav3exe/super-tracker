@@ -5,7 +5,7 @@ import { CopyAddress } from "@/components/copy-address";
 import { Stat } from "@/components/stat";
 import { TokenLogo } from "@/components/token-logo";
 import { formatCompact, formatTokenPrice } from "@/lib/format";
-import type { TokenOverview } from "@/types/birdeye";
+import type { TokenOverview } from "@/types/token";
 
 export function TokenSummary({ token }: { token: TokenOverview }) {
   return (
@@ -14,7 +14,7 @@ export function TokenSummary({ token }: { token: TokenOverview }) {
       className="glass flex flex-col gap-5 rounded-2xl p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="flex min-w-0 items-center gap-3.5">
-        <TokenLogo key={token.logoURI} src={token.logoURI} symbol={token.symbol} size={48} />
+        <TokenLogo key={token.logoURI} src={token.logoURI ?? undefined} symbol={token.symbol} size={48} />
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold tracking-tight">
             <span className="truncate">{token.name}</span>
@@ -43,7 +43,11 @@ export function TokenSummary({ token }: { token: TokenOverview }) {
           value={token.marketCap ? `$${formatCompact(token.marketCap)}` : "N/A"}
           size="md"
         />
-        <Stat label="Liquidity" value={`$${formatCompact(token.liquidity)}`} size="md" />
+        <Stat
+          label="Liquidity"
+          value={token.liquidity != null ? `$${formatCompact(token.liquidity)}` : "N/A"}
+          size="md"
+        />
       </dl>
     </section>
   );

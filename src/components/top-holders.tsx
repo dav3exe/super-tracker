@@ -7,16 +7,16 @@ import { Notice } from "@/components/notice";
 import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMintCreatedAt, useTopHolders } from "@/hooks/use-top-holders";
+import { useTopHolders } from "@/hooks/use-top-holders";
 
 type TopHoldersProps = {
   mintAddress: string;
   currentPrice: number;
+  totalSupply: number | null;
 };
 
-export function TopHolders({ mintAddress, currentPrice }: TopHoldersProps) {
+export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHoldersProps) {
   const { data: holders, isPending, isError, refetch, isFetching } = useTopHolders(mintAddress);
-  const { data: mintCreatedAt = null, isFetched: mintAgeSettled } = useMintCreatedAt(mintAddress);
 
   return (
     <Panel
@@ -77,10 +77,7 @@ export function TopHolders({ mintAddress, currentPrice }: TopHoldersProps) {
               rank={i + 1}
               mintAddress={mintAddress}
               currentPrice={currentPrice}
-              mintCreatedAt={mintCreatedAt}
-              mintAgeSettled={mintAgeSettled}
-              // Total supply isn't wired up yet, so entry market cap stays hidden.
-              totalSupply={null}
+              totalSupply={totalSupply}
             />
           ))}
         </ol>
