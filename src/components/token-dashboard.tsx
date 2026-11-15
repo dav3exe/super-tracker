@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, ChartCandlestick, Users } from "lucide-react";
+import { LaunchBuys } from "@/components/launch-buys";
 import { OrganicMarketCheck } from "@/components/organic-market-check";
 import { PriceChart } from "@/components/price-chart";
 import { TokenSafety } from "@/components/token-safety";
@@ -96,11 +97,13 @@ export function TokenDashboard() {
             <OrganicMarketCheck token={token} />
           </div>
           <TokenSafety token={token} />
+          <LaunchBuys key={`launch-${token.address}`} token={token} />
           <TopHolders
             key={token.address}
             mintAddress={token.address}
             currentPrice={token.price}
             totalSupply={token.totalSupply}
+            creator={token.dev}
           />
         </div>
       )}

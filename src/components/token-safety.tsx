@@ -1,6 +1,10 @@
+"use client";
+
 import { CircleAlert, CircleCheck, CircleHelp, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Panel } from "@/components/panel";
+import { useLiquidityLock } from "@/hooks/use-token-launch";
 import { cn } from "@/lib/utils";
+import type { LiquidityLock } from "@/types/launch";
 import type { TokenOverview } from "@/types/token";
 
 type CheckStatus = "good" | "caution" | "bad" | "unknown";
@@ -21,8 +25,37 @@ const statusStyle: Record<CheckStatus, { icon: LucideIcon; className: string; na
 
 const pct = (value: number) => `${value < 0.01 && value > 0 ? "<0.01" : value.toFixed(2)}%`;
 
+type LockState = { lock: LiquidityLock | undefined; isPending: boolean };
+
+const liquidityLockCheck = ({ lock, isPending }: LockState): Check => {
+  const label = "Liquidity lock";
+  if (isPending) return { label, status: "unknown", detail: "Checking…" };
+  if (!lock) return { label, status: "unknown", detail: "The lock lookup failed, so this isn't known." };
+
+  if (lock.status === "unmeasurable") {
+    return {
+      label,
+      status: "unknown",
+      detail:
+        lock.reason === "concentrated"
+          ? "Most liquidity is in concentrated pools, which have no LP tokens to lock or burn. Check the largest positions instead."
+          : "No pools were found to check.",
+    };
+  }
+
+  const locked = lock.lockedPct;
+  return {
+    label,
+    status: locked >= 95 ? "good" : locked >= 50 ? "caution" : "bad",
+    detail:
+      locked >= 99.5
+        ? "All of the pool's LP tokens are locked or burned, so the liquidity can't be pulled."
+        : `${locked.toFixed(1)}% of the pool's LP tokens are locked or burned. The rest can be withdrawn by whoever holds it.`,
+  };
+};
+
 /** Thresholds are rules of thumb, chosen to prompt a closer look rather than to give a verdict. */
-const buildChecks = (token: TokenOverview): Check[] => {
+const buildChecks = (token: TokenOverview, lockState: LockState): Check[] => {
   const { audit } = token;
   const unknown = "The data source didn't report this.";
 
@@ -93,17 +126,20 @@ const buildChecks = (token: TokenOverview): Check[] => {
     });
   }
 
+  checks.push(liquidityLockCheck(lockState));
+
   return checks;
 };
 
 /** The on-chain facts a trader would otherwise check on a separate rug-check site. */
 export function TokenSafety({ token }: { token: TokenOverview }) {
-  const checks = buildChecks(token);
+  const lockQuery = useLiquidityLock(token.address);
+  const checks = buildChecks(token, { lock: lockQuery.data, isPending: lockQuery.isPending });
 
   return (
     <Panel
       title="Safety checks"
-      description="Who controls the token and how concentrated it is. Whether liquidity is locked or burned isn't checked here."
+      description="Who controls the token, how concentrated it is, and whether its liquidity can be pulled."
     >
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {checks.map((check) => {

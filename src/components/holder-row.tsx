@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, Cpu, Droplets, Eye, Link2, Loader2, RotateCw, Sprout } from "lucide-react";
+import { ArrowUpRight, Boxes, ChevronDown, Cpu, Droplets, Eye, Hammer, Link2, Loader2, RotateCw, Sprout } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CopyAddress } from "@/components/copy-address";
 import { Notice } from "@/components/notice";
@@ -32,6 +32,10 @@ type HolderRowProps = {
   origin: WalletOrigin | undefined;
   /** Other top holders funded by the same wallet. */
   sharedFunderCount: number;
+  /** This wallet created the token. */
+  isCreator: boolean;
+  /** This wallet bought in a same-block group right after launch. */
+  inLaunchGroup: boolean;
   rank: number;
   mintAddress: string;
   currentPrice: number;
@@ -52,6 +56,8 @@ export function HolderRow({
   holder,
   origin,
   sharedFunderCount,
+  isCreator,
+  inLaunchGroup,
   rank,
   mintAddress,
   currentPrice,
@@ -121,7 +127,7 @@ export function HolderRow({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <CopyAddress address={holder.walletAddress} />
-            {(holder.isLP || holder.isProgram || sharesFunder || isNewWallet || neverBought) && (
+            {(holder.isLP || holder.isProgram || isCreator || inLaunchGroup || sharesFunder || isNewWallet || neverBought) && (
               <div className="flex flex-wrap gap-1.5">
                 {holder.isLP && (
                   <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
@@ -133,6 +139,18 @@ export function HolderRow({
                   <Badge variant="outline" className="border-foreground/15 bg-foreground/5 text-muted-foreground">
                     <Cpu aria-hidden />
                     Program account
+                  </Badge>
+                )}
+                {isCreator && (
+                  <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+                    <Hammer aria-hidden />
+                    Token creator
+                  </Badge>
+                )}
+                {inLaunchGroup && (
+                  <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
+                    <Boxes aria-hidden />
+                    Bought in a same-block group at launch
                   </Badge>
                 )}
                 {sharesFunder && (
