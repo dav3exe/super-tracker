@@ -3,9 +3,10 @@
 import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import { useState } from "react";
 import { CopyAddress } from "@/components/copy-address";
-import { Stat, pnlTone } from "@/components/stat";
+import { Stat } from "@/components/stat";
 import { TokenLogo } from "@/components/token-logo";
 import { formatCompact, formatSignedPct, formatTokenPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { TokenOverview } from "@/types/token";
 
 const formatAge = (seconds: number) => {
@@ -40,41 +41,50 @@ export function TokenSummary({ token }: { token: TokenOverview }) {
   const day = token.stats["24h"];
   const volume24h = day ? day.buyVolume + day.sellVolume : null;
   const change24h = day?.priceChange ?? null;
+  const changeClass = (change24h ?? 0) >= 0 ? "text-positive" : "text-negative";
   const { website, twitter, telegram } = token.socials;
 
   return (
     <section aria-label={`${token.name} overview`} className="glass space-y-5 rounded-2xl p-4 sm:p-5">
-      <div className="flex min-w-0 items-center gap-3.5">
-        <TokenLogo key={token.logoURI} src={token.logoURI ?? undefined} symbol={token.symbol} size={48} />
-        <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-x-2 text-xl font-semibold tracking-tight">
-            <span className="truncate">{token.name}</span>
-            <span className="text-sm font-medium text-muted-foreground">{token.symbol}</span>
-            {token.isVerified && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-info">
-                <BadgeCheck aria-hidden className="size-4" />
-                Verified on Jupiter
-              </span>
-            )}
-          </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <CopyAddress address={token.address} chars={5} />
-            <ExternalLink href={`https://solscan.io/token/${token.address}`}>Solscan</ExternalLink>
-            {website && <ExternalLink href={website}>Website</ExternalLink>}
-            {twitter && <ExternalLink href={twitter}>X</ExternalLink>}
-            {telegram && <ExternalLink href={telegram}>Telegram</ExternalLink>}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <TokenLogo key={token.logoURI} src={token.logoURI ?? undefined} symbol={token.symbol} size={48} />
+          <div className="min-w-0">
+            <h2 className="flex flex-wrap items-center gap-x-2 text-xl font-semibold tracking-tight">
+              <span className="truncate">{token.name}</span>
+              <span className="text-sm font-medium text-muted-foreground">{token.symbol}</span>
+              {token.isVerified && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-info">
+                  <BadgeCheck aria-hidden className="size-4" />
+                  Verified on Jupiter
+                </span>
+              )}
+            </h2>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <CopyAddress address={token.address} chars={5} />
+              <ExternalLink href={`https://solscan.io/token/${token.address}`}>Solscan</ExternalLink>
+              {website && <ExternalLink href={website}>Website</ExternalLink>}
+              {twitter && <ExternalLink href={twitter}>X</ExternalLink>}
+              {telegram && <ExternalLink href={telegram}>Telegram</ExternalLink>}
+            </div>
           </div>
         </div>
+
+        <p className="flex flex-wrap items-baseline gap-x-3 sm:justify-end">
+          <span className="sr-only">Price</span>
+          <span className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+            ${formatTokenPrice(token.price)}
+          </span>
+          {change24h !== null && (
+            <span className={cn("text-sm font-medium tabular-nums", changeClass)}>
+              {formatSignedPct(change24h)}
+              <span className="ml-1 font-normal text-muted-foreground">24h</span>
+            </span>
+          )}
+        </p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat
-          label="Price"
-          value={`$${formatTokenPrice(token.price)}`}
-          hint={change24h !== null ? `${formatSignedPct(change24h)} in 24h` : undefined}
-          hintTone={change24h !== null ? pnlTone(change24h) : undefined}
-          size="md"
-        />
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         <Stat
           label="Market cap"
           value={token.marketCap ? `$${formatCompact(token.marketCap)}` : "N/A"}
