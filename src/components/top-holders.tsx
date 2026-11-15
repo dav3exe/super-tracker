@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ArrowUpRight, RotateCw } from "lucide-react";
 import { HolderRow } from "@/components/holder-row";
+import { HowItWorks } from "@/components/how-it-works";
 import { Notice } from "@/components/notice";
 import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
@@ -43,11 +44,7 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: 
   return (
     <Panel
       title="Top 10 holders"
-      description={
-        topTenShare !== null
-          ? `The ten largest wallets hold ${topTenShare.toFixed(1)}% of the supply, not counting pools and programs. Open one to see its entry, sells and PnL.`
-          : "Open a holder to see their entry, sells, PnL and the rest of their wallet."
-      }
+      description="Open a holder to see its entry, sells and PnL."
       aria-busy={isPending}
       actions={
         <Button variant="outline" size="sm" asChild className="glass-inset gap-2">
@@ -96,6 +93,14 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: 
 
       {holders && holders.length > 0 && (
         <p className="mb-3 text-sm text-muted-foreground" role="status">
+          {topTenShare !== null && (
+            <>
+              <span className="font-medium text-foreground tabular-nums">
+                {topTenShare.toFixed(1)}%
+              </span>{" "}
+              of supply is held by these wallets, not counting pools and programs.{" "}
+            </>
+          )}
           {originsQuery.isPending && "Checking where these wallets were funded from…"}
           {originsQuery.isError && "Couldn't check where these wallets were funded from."}
           {origins &&
@@ -123,6 +128,25 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: 
           ))}
         </ol>
       )}
+
+      <HowItWorks>
+        <p>
+          The largest token accounts are read from the chain and matched to the wallets that own
+          them. Known trading pools and other program accounts are labelled, since they aren&apos;t
+          people.
+        </p>
+        <p>
+          For each wallet with fewer than 1,000 transactions, the app looks up who paid for its
+          first transaction, which is normally who funded it. Holders that share a funder are
+          flagged. A shared funder can also be an exchange withdrawal wallet, so check it before
+          drawing a conclusion. Busier, older wallets are skipped.
+        </p>
+        <p>
+          A holder&apos;s entry and PnL come from every transaction that changed its balance of
+          this token. Trades under about 0.003 SOL are read as transfers, because that is the size
+          of a network fee plus account rent.
+        </p>
+      </HowItWorks>
     </Panel>
   );
 }

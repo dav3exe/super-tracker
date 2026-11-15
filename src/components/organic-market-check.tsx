@@ -1,13 +1,34 @@
 "use client";
 
 import { useState } from "react";
+import { HowItWorks } from "@/components/how-it-works";
 import { Notice } from "@/components/notice";
 import { Panel } from "@/components/panel";
 import { scoreOrganicMarket, type OrganicSignal } from "@/lib/organic-score";
+import { SECTION_IDS } from "@/components/token-verdict";
 import { cn } from "@/lib/utils";
 import type { TokenOverview } from "@/types/token";
 
-const DESCRIPTION = "How much the recent trading looks like many people trading both ways.";
+const DESCRIPTION = "How real the recent trading looks.";
+const PANEL = { id: SECTION_IDS.score, className: "scroll-mt-4", title: "Organic market score", description: DESCRIPTION };
+
+const METHOD = (
+  <HowItWorks>
+    <p>
+      Four signals, 25 points each: how many wallets are trading, whether buys and sells are
+      balanced, whether volume is arriving steadily, and whether volume is believable for the size
+      of the pool.
+    </p>
+    <p>
+      The score reads the longest window the token has fully traded through. A signal that
+      can&apos;t be measured is left out, and a token with almost no trading isn&apos;t scored.
+    </p>
+    <p>
+      These are rules of thumb, not tested against known manipulated tokens. Use the score as a
+      reason to look closer.
+    </p>
+  </HowItWorks>
+);
 
 function SignalRow({ signal }: { signal: OrganicSignal }) {
   const unavailable = signal.points === null;
@@ -102,9 +123,10 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
 
   if (result.status === "insufficient") {
     return (
-      <Panel title="Organic market score" description={DESCRIPTION}>
+      <Panel {...PANEL}>
         <Notice title="Not enough trading to score">{result.reason}</Notice>
         {jupiterOpinion}
+        {METHOD}
       </Panel>
     );
   }
@@ -112,7 +134,7 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
   const style = verdictStyle[result.label];
 
   return (
-    <Panel title="Organic market score" description={DESCRIPTION}>
+    <Panel {...PANEL}>
       <div className="glass-inset rounded-xl p-4">
         <div className="flex items-end justify-between gap-4">
           <p className="tabular-nums">
@@ -160,11 +182,8 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
         ))}
       </ul>
 
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-        These are rules of thumb, not tested against known manipulated tokens. Use the score as a
-        reason to look closer.
-      </p>
       {jupiterOpinion}
+      {METHOD}
     </Panel>
   );
 }

@@ -11,6 +11,8 @@ import {
 import { Panel } from "@/components/panel";
 import { useLiquidityLock } from "@/hooks/use-token-launch";
 import { buildSafetyChecks, summarizeSafetyChecks, type CheckStatus } from "@/lib/safety-checks";
+import { HowItWorks } from "@/components/how-it-works";
+import { SECTION_IDS } from "@/components/token-verdict";
 import { cn } from "@/lib/utils";
 import type { TokenOverview } from "@/types/token";
 
@@ -30,6 +32,8 @@ export function TokenSafety({ token }: { token: TokenOverview }) {
 
   return (
     <Panel
+      id={SECTION_IDS.safety}
+      className="scroll-mt-4"
       title="Safety checks"
       description="Who controls the token, how concentrated it is, and whether its liquidity can be pulled."
       actions={
@@ -66,6 +70,17 @@ export function TokenSafety({ token }: { token: TokenOverview }) {
           );
         })}
       </ul>
+
+      <HowItWorks>
+        <p>
+          Authorities, holder concentration and the creator&apos;s record come from Jupiter. The
+          liquidity lock comes from RugCheck and only covers pools that issue LP tokens.
+        </p>
+        <p>
+          The lines between good, caution and risk are rules of thumb. A pass here doesn&apos;t make
+          a token safe; a risk is a reason to look closer before buying.
+        </p>
+      </HowItWorks>
     </Panel>
   );
 }

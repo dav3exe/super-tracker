@@ -2,10 +2,12 @@
 
 import { RotateCw } from "lucide-react";
 import { CopyAddress } from "@/components/copy-address";
+import { HowItWorks } from "@/components/how-it-works";
 import { Notice } from "@/components/notice";
 import { Panel } from "@/components/panel";
 import { Stat, StatGrid } from "@/components/stat";
 import { Button } from "@/components/ui/button";
+import { SECTION_IDS } from "@/components/token-verdict";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLaunchAnalysis } from "@/hooks/use-token-launch";
 import { formatCompact } from "@/lib/format";
@@ -28,10 +30,11 @@ function GroupRow({ group }: { group: LaunchGroup }) {
             {group.buyers.length} wallet{group.buyers.length > 1 ? "s" : ""}
           </span>
         </p>
-        <p className="text-sm tabular-nums">
+        <p className="text-right text-sm tabular-nums">
           <span className="font-semibold">{formatShare(group.supplyShare)}</span>
-          <span className="ml-1.5 text-xs text-muted-foreground">
-            of supply · {formatCompact(group.tokens)} tokens
+          <span className="ml-1.5 text-xs text-muted-foreground">of supply</span>
+          <span className="block text-xs text-muted-foreground">
+            {formatCompact(group.tokens)} tokens
           </span>
         </p>
       </div>
@@ -61,8 +64,10 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
 
   return (
     <Panel
+      id={SECTION_IDS.launch}
+      className="scroll-mt-4"
       title="Launch buys"
-      description="Wallets that bought in the same block in the token's first 100 transactions. That takes coordination, usually one person sending a bundle."
+      description="Wallets that bought in the same block right after launch."
       aria-busy={query.isPending}
     >
       {query.isPending && (
@@ -142,15 +147,26 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
             </ul>
           )}
 
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {history.reachedEnd
-              ? `This token has only ${read} transactions, and all were read.`
-              : `Only the first ${read} transactions are read. Groups that formed later aren't shown.`}{" "}
-            This shows what was bought then, not what those wallets hold now. Holders below that
-            were part of a group are marked.
-          </p>
         </div>
       )}
+
+      <HowItWorks>
+        <p>
+          A block lasts about 0.4 seconds. Several separate buys landing in one block this early
+          takes coordination, usually one person sending a bundle of transactions.
+        </p>
+        <p>
+          A group is any wallet other than the creator buying in the block the token was created
+          in, or three or more wallets buying in the same later block. Tiny dust buys are ignored.
+        </p>
+        <p>
+          {history?.reachedEnd
+            ? `This token has only ${read} transactions, and all were read.`
+            : "Only the token's first 100 transactions are read, so groups that formed later aren't shown."}{" "}
+          It shows what was bought then, not what those wallets hold now. Top holders that were in
+          a group are marked in the list below.
+        </p>
+      </HowItWorks>
     </Panel>
   );
 }

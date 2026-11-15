@@ -122,65 +122,25 @@ export function HolderRow({
           neverBought && "border-warning/30 bg-warning/[0.04]"
         )}
       >
-        <div className="flex items-center gap-3 p-3 sm:px-4">
-          <span className="w-6 shrink-0 text-sm text-muted-foreground tabular-nums">{rank}</span>
+        <div className="flex items-center gap-2 p-3 sm:gap-3 sm:px-4">
+          <span className="w-5 shrink-0 text-sm text-muted-foreground tabular-nums sm:w-6">{rank}</span>
 
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1">
             <CopyAddress address={holder.walletAddress} />
-            {(holder.isLP || holder.isProgram || isCreator || inLaunchGroup || sharesFunder || isNewWallet || neverBought) && (
-              <div className="flex flex-wrap gap-1.5">
-                {holder.isLP && (
-                  <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
-                    <Droplets aria-hidden />
-                    Liquidity pool
-                  </Badge>
-                )}
-                {holder.isProgram && (
-                  <Badge variant="outline" className="border-foreground/15 bg-foreground/5 text-muted-foreground">
-                    <Cpu aria-hidden />
-                    Program account
-                  </Badge>
-                )}
-                {isCreator && (
-                  <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
-                    <Hammer aria-hidden />
-                    Token creator
-                  </Badge>
-                )}
-                {inLaunchGroup && (
-                  <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
-                    <Boxes aria-hidden />
-                    Bought in a same-block group at launch
-                  </Badge>
-                )}
-                {sharesFunder && (
-                  <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
-                    <Link2 aria-hidden />
-                    Same funder as {sharedFunderCount} other top holder{sharedFunderCount > 1 ? "s" : ""}
-                  </Badge>
-                )}
-                {isNewWallet && origin?.txCount != null && (
-                  <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
-                    <Sprout aria-hidden />
-                    New wallet, {origin.txCount} transaction{origin.txCount > 1 ? "s" : ""}
-                  </Badge>
-                )}
-                {neverBought && (
-                  <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
-                    <Eye aria-hidden />
-                    Received by transfer, never bought
-                  </Badge>
-                )}
-              </div>
-            )}
           </div>
 
-          <div className="shrink-0 text-right">
+          {supplyShare !== null && (
+            <div className="hidden shrink-0 text-right sm:block">
+              <p className="text-sm tabular-nums">{formatCompact(holder.uiAmount)}</p>
+              <p className="text-xs text-muted-foreground">tokens</p>
+            </div>
+          )}
+
+          <div className="w-[4.5rem] shrink-0 text-right sm:w-24">
             <p className="text-sm font-semibold tabular-nums">
               {supplyShare !== null ? formatSupplyShare(supplyShare) : formatCompact(holder.uiAmount)}
             </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {supplyShare !== null && `${formatCompact(holder.uiAmount)} · `}
+            <p className="truncate text-xs text-muted-foreground tabular-nums">
               {currentPrice > 0 ? formatUsd(currentValue) : "tokens"}
             </p>
           </div>
@@ -200,6 +160,53 @@ export function HolderRow({
             </Button>
           </CollapsibleTrigger>
         </div>
+
+        {(holder.isLP || holder.isProgram || isCreator || inLaunchGroup || sharesFunder || isNewWallet || neverBought) && (
+          <div className="flex flex-wrap gap-1.5 px-3 pb-3 pl-10 sm:px-4 sm:pl-[3.25rem]">
+            {holder.isLP && (
+              <Badge variant="outline" className="border-info/30 bg-info/10 text-info">
+                <Droplets aria-hidden />
+                Liquidity pool
+              </Badge>
+            )}
+            {holder.isProgram && (
+              <Badge variant="outline" className="border-foreground/15 bg-foreground/5 text-muted-foreground">
+                <Cpu aria-hidden />
+                Program account
+              </Badge>
+            )}
+            {isCreator && (
+              <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+                <Hammer aria-hidden />
+                Token creator
+              </Badge>
+            )}
+            {inLaunchGroup && (
+              <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
+                <Boxes aria-hidden />
+                Bought in a same-block group at launch
+              </Badge>
+            )}
+            {sharesFunder && (
+              <Badge variant="outline" className="border-negative/30 bg-negative/10 text-negative">
+                <Link2 aria-hidden />
+                Same funder as {sharedFunderCount} other top holder{sharedFunderCount > 1 ? "s" : ""}
+              </Badge>
+            )}
+            {isNewWallet && origin?.txCount != null && (
+              <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+                <Sprout aria-hidden />
+                New wallet, {origin.txCount} transaction{origin.txCount > 1 ? "s" : ""}
+              </Badge>
+            )}
+            {neverBought && (
+              <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+                <Eye aria-hidden />
+                Received by transfer, never bought
+              </Badge>
+            )}
+          </div>
+        )}
 
         <CollapsibleContent className="space-y-5 border-t border-foreground/[0.06] p-3 sm:p-4">
           {isScanning && (

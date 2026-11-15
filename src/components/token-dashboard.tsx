@@ -7,6 +7,7 @@ import { PriceChart } from "@/components/price-chart";
 import { TokenSafety } from "@/components/token-safety";
 import { TokenSearch } from "@/components/token-search";
 import { TokenSummary } from "@/components/token-summary";
+import { TokenVerdict } from "@/components/token-verdict";
 import { TopHolders } from "@/components/top-holders";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveToken } from "@/hooks/use-token-overview";
@@ -92,6 +93,7 @@ export function TokenDashboard() {
       {status === "ready" && token && (
         <div className="space-y-4">
           <TokenSummary token={token} />
+          <TokenVerdict key={`verdict-${token.address}`} token={token} />
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             <PriceChart key={token.address} mintAddress={token.address} />
             <OrganicMarketCheck token={token} />
