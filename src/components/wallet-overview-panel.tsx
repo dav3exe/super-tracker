@@ -41,8 +41,8 @@ export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }
 
       {isLoading && (
         <div className="grid gap-3 sm:grid-cols-2" aria-busy>
-          <Skeleton className="h-40 rounded-xl bg-white/[0.04]" />
-          <Skeleton className="h-40 rounded-xl bg-white/[0.04]" />
+          <Skeleton className="h-40 rounded-xl bg-foreground/[0.04]" />
+          <Skeleton className="h-40 rounded-xl bg-foreground/[0.04]" />
         </div>
       )}
 
@@ -92,7 +92,7 @@ export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }
 
           <div className="glass-inset rounded-xl p-3.5">
             <p className="mb-1 text-xs text-muted-foreground">Trading PnL, all tokens</p>
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="divide-y divide-foreground/[0.06]">
               {data.pnlWindows.map((w) => (
                 <li key={w.windowLabel} className="py-2.5">
                   <div className="flex items-baseline justify-between gap-3">

@@ -35,6 +35,7 @@
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
   --color-hairline: var(--hairline);
+  --color-primary-ink: var(--primary-ink);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -46,61 +47,122 @@
 }
 
 /*
- * One palette: near-black base (the original hsl(0 0% 8%)), frosted white
- * glass for surfaces, and the original lime (hsl(75 94% 57%)) as the single
- * accent for actions, focus and selection.
+ * Two palettes, one material. Surfaces are frosted glass over a fixed ambient
+ * light, and lime (the original hsl(75 94% 57%)) is the single accent for
+ * actions, focus and selection.
+ *
+ * Light is icy: a cool near-white base with white glass. Lime is too pale to
+ * read as text on white, so `--primary-ink` is a deeper lime for text and
+ * icons there; fills keep the bright lime in both themes.
  */
 :root {
   --radius: 0.75rem;
 
-  --background: oklch(0.18 0 0);
-  --foreground: oklch(0.96 0 0);
+  --background: oklch(0.955 0.014 228);
+  --foreground: oklch(0.25 0.025 250);
 
-  --glass: oklch(1 0 0 / 4.5%);
-  --glass-strong: oklch(1 0 0 / 7%);
-  --hairline: oklch(1 0 0 / 9%);
+  --glass: oklch(1 0 0 / 52%);
+  --glass-strong: oklch(1 0 0 / 74%);
+  --hairline: oklch(1 0 0 / 85%);
+  --glass-highlight: oklch(1 0 0 / 90%);
+  --glass-shadow: oklch(0.45 0.06 240 / 30%);
+  --glass-inset: oklch(1 0 0 / 46%);
+  --glass-inset-border: oklch(0.4 0.04 240 / 10%);
 
-  --card: oklch(1 0 0 / 4.5%);
+  --card: oklch(1 0 0 / 60%);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.22 0 0 / 92%);
+  --popover: oklch(0.99 0.005 228 / 94%);
   --popover-foreground: var(--foreground);
+
+  --primary: oklch(0.88 0.21 126);
+  --primary-foreground: oklch(0.24 0.06 128);
+  --primary-ink: oklch(0.5 0.15 130);
+
+  --secondary: oklch(0.4 0.04 240 / 7%);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.4 0.04 240 / 6%);
+  --muted-foreground: oklch(0.47 0.025 250);
+  --accent: oklch(0.4 0.04 240 / 8%);
+  --accent-foreground: var(--foreground);
+
+  --border: oklch(0.4 0.04 240 / 13%);
+  --input: oklch(0.4 0.04 240 / 18%);
+  --ring: oklch(0.55 0.16 130 / 75%);
+
+  --destructive: oklch(0.56 0.21 25);
+  --negative: oklch(0.55 0.2 25);
+  --positive: oklch(0.52 0.15 152);
+  --warning: oklch(0.54 0.13 68);
+  --info: oklch(0.5 0.14 245);
+
+  --selection: oklch(0.88 0.21 126 / 80%);
+  --scrollbar: oklch(0.4 0.04 240 / 28%);
+
+  /* Lime from the top left, an icy blue counter-light, a white bloom. */
+  --ambient:
+    radial-gradient(60rem 36rem at 12% -12%, oklch(0.9 0.2 126 / 42%), transparent 62%),
+    radial-gradient(52rem 42rem at 102% 108%, oklch(0.84 0.09 232 / 60%), transparent 62%),
+    radial-gradient(44rem 30rem at 82% 12%, oklch(1 0 0 / 80%), transparent 70%);
+}
+
+.dark {
+  --background: oklch(0.215 0.004 250);
+  --foreground: oklch(0.97 0 0);
+
+  --glass: oklch(1 0 0 / 6.5%);
+  --glass-strong: oklch(1 0 0 / 10.5%);
+  --hairline: oklch(1 0 0 / 13%);
+  --glass-highlight: oklch(1 0 0 / 11%);
+  --glass-shadow: oklch(0 0 0 / 70%);
+  --glass-inset: oklch(1 0 0 / 4.5%);
+  --glass-inset-border: oklch(1 0 0 / 10%);
+
+  --card: oklch(1 0 0 / 6.5%);
+  --popover: oklch(0.26 0.004 250 / 94%);
 
   --primary: oklch(0.91 0.21 125);
   --primary-foreground: oklch(0.2 0.04 125);
+  --primary-ink: oklch(0.91 0.21 125);
 
-  --secondary: oklch(1 0 0 / 7%);
-  --secondary-foreground: var(--foreground);
-  --muted: oklch(1 0 0 / 6%);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(1 0 0 / 8%);
-  --accent-foreground: var(--foreground);
+  --secondary: oklch(1 0 0 / 9%);
+  --muted: oklch(1 0 0 / 8%);
+  --muted-foreground: oklch(0.79 0.004 250);
+  --accent: oklch(1 0 0 / 10%);
 
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
+  --border: oklch(1 0 0 / 13%);
+  --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.91 0.21 125 / 70%);
 
   --destructive: oklch(0.7 0.19 22);
-  --negative: oklch(0.72 0.17 22);
-  --positive: oklch(0.82 0.17 150);
-  --warning: oklch(0.84 0.14 80);
-  --info: oklch(0.78 0.1 235);
+  --negative: oklch(0.74 0.17 22);
+  --positive: oklch(0.84 0.17 150);
+  --warning: oklch(0.86 0.14 80);
+  --info: oklch(0.8 0.1 235);
+
+  --selection: oklch(0.91 0.21 125 / 85%);
+  --scrollbar: oklch(1 0 0 / 22%);
+
+  --ambient:
+    radial-gradient(60rem 36rem at 15% -10%, oklch(0.91 0.21 125 / 21%), transparent 62%),
+    radial-gradient(48rem 40rem at 100% 110%, oklch(0.72 0.1 235 / 20%), transparent 62%),
+    radial-gradient(40rem 30rem at 85% 20%, oklch(1 0 0 / 7%), transparent 70%);
 }
 
 /* Frosted glass surface. The ambient light behind the page is what it frosts. */
 @utility glass {
   background: linear-gradient(180deg, var(--glass-strong), var(--glass));
   border: 1px solid var(--hairline);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 7%),
-    0 24px 48px -32px oklch(0 0 0 / 80%);
+    inset 0 1px 0 var(--glass-highlight),
+    0 24px 48px -32px var(--glass-shadow);
 }
 
 /* A lighter inner surface for groups inside a glass panel. */
 @utility glass-inset {
-  background: oklch(1 0 0 / 3%);
-  border: 1px solid oklch(1 0 0 / 7%);
+  background: var(--glass-inset);
+  border: 1px solid var(--glass-inset-border);
 }
 
 @layer base {
@@ -108,10 +170,14 @@
     @apply border-border outline-ring/50;
   }
 
+  html.dark {
+    color-scheme: dark;
+  }
+
   html {
     @apply bg-background font-sans antialiased;
-    color-scheme: dark;
-    scrollbar-color: oklch(1 0 0 / 18%) transparent;
+    color-scheme: light;
+    scrollbar-color: var(--scrollbar) transparent;
     scrollbar-width: thin;
   }
 
@@ -121,7 +187,7 @@
   }
 
   ::selection {
-    background: oklch(0.91 0.21 125 / 85%);
+    background: var(--selection);
     color: var(--primary-foreground);
   }
 
@@ -135,17 +201,13 @@
   }
 }
 
-/* Fixed ambient light: soft lime from the top, a cool counter-light below. */
+/* Fixed ambient light behind the page; each theme sets its own glows. */
 .ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(60rem 36rem at 15% -10%, oklch(0.91 0.21 125 / 13%), transparent 60%),
-    radial-gradient(48rem 40rem at 100% 110%, oklch(0.7 0.08 235 / 12%), transparent 60%),
-    radial-gradient(40rem 30rem at 85% 20%, oklch(1 0 0 / 4%), transparent 70%),
-    var(--background);
+  background: var(--ambient), var(--background);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -157,3 +219,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

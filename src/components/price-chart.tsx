@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { usePriceChart } from "@/hooks/use-price-chart";
+import { useTheme } from "@/hooks/use-theme";
+import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { OhlcvItem } from "@/types/birdeye";
 
@@ -39,8 +41,50 @@ const RANGES = [
   { value: 180 * DAY, label: "6M" },
 ];
 
-const UP = "#4ade80";
-const DOWN = "#f87171";
+// lightweight-charts draws on a canvas and can't read CSS variables, so each
+// theme's chart colours are spelled out here.
+const CHART_COLORS: Record<Theme, { up: string; down: string; text: string; grid: string; line: string; label: string }> = {
+  dark: {
+    up: "#4ade80",
+    down: "#f87171",
+    text: "rgba(255, 255, 255, 0.62)",
+    grid: "rgba(255, 255, 255, 0.06)",
+    line: "rgba(255, 255, 255, 0.28)",
+    label: "#34363a",
+  },
+  light: {
+    up: "#16a34a",
+    down: "#dc2626",
+    text: "rgba(24, 34, 52, 0.66)",
+    grid: "rgba(24, 34, 52, 0.07)",
+    line: "rgba(24, 34, 52, 0.3)",
+    label: "#3a4658",
+  },
+};
+
+const themeOptions = (theme: Theme) => {
+  const c = CHART_COLORS[theme];
+  return {
+    chart: {
+      layout: { textColor: c.text },
+      grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
+      crosshair: {
+        vertLine: { color: c.line, labelBackgroundColor: c.label },
+        horzLine: { color: c.line, labelBackgroundColor: c.label },
+      },
+      rightPriceScale: { borderColor: c.grid },
+      timeScale: { borderColor: c.grid },
+    },
+    series: {
+      upColor: c.up,
+      downColor: c.down,
+      borderUpColor: c.up,
+      borderDownColor: c.down,
+      wickUpColor: c.up,
+      wickDownColor: c.down,
+    },
+  };
+};
 
 // Enough decimals to show the smallest price on screen with ~4 significant digits.
 const priceFormatFor = (items: OhlcvItem[]) => {
@@ -56,6 +100,7 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
 
+  const { theme } = useTheme();
   const [candleInterval, setCandleInterval] = useState("15m");
   const [range, setRange] = useState(DAY);
   const { data: items, isPending, isError, isFetching, refetch } = usePriceChart(
@@ -71,38 +116,20 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "rgba(255, 255, 255, 0.55)",
         fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
         fontSize: 11,
       },
-      grid: {
-        vertLines: { color: "rgba(255, 255, 255, 0.04)" },
-        horzLines: { color: "rgba(255, 255, 255, 0.04)" },
-      },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(255, 255, 255, 0.25)", labelBackgroundColor: "#2b2b2b" },
-        horzLine: { color: "rgba(255, 255, 255, 0.25)", labelBackgroundColor: "#2b2b2b" },
-      },
+      crosshair: { mode: CrosshairMode.Normal },
       // The wheel scrolls the page, not the chart; drag and pinch still pan and zoom.
       handleScroll: { mouseWheel: false },
       handleScale: { mouseWheel: false },
-      rightPriceScale: { borderColor: "rgba(255, 255, 255, 0.08)" },
       timeScale: {
-        borderColor: "rgba(255, 255, 255, 0.08)",
         timeVisible: true,
         secondsVisible: false,
       },
     });
 
-    seriesRef.current = chart.addSeries(CandlestickSeries, {
-      upColor: UP,
-      downColor: DOWN,
-      borderUpColor: UP,
-      borderDownColor: DOWN,
-      wickUpColor: UP,
-      wickDownColor: DOWN,
-    });
+    seriesRef.current = chart.addSeries(CandlestickSeries);
     chartRef.current = chart;
 
     return () => {
@@ -111,6 +138,12 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
       seriesRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const options = themeOptions(theme);
+    chartRef.current?.applyOptions(options.chart);
+    seriesRef.current?.applyOptions(options.series);
+  }, [theme]);
 
   useEffect(() => {
     const series = seriesRef.current;
@@ -150,7 +183,7 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
               <ToggleGroupItem
                 key={i.value}
                 value={i.value}
-                className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-white/10 data-[state=on]:text-foreground"
+                className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground"
               >
                 {i.label}
               </ToggleGroupItem>
@@ -169,7 +202,7 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
               <ToggleGroupItem
                 key={r.value}
                 value={String(r.value)}
-                className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-white/10 data-[state=on]:text-foreground"
+                className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground"
               >
                 {r.label}
               </ToggleGroupItem>
@@ -184,7 +217,7 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
           className={cn("absolute inset-0 transition-opacity", (isError || isEmpty) && "opacity-0")}
         />
 
-        {isPending && <Skeleton className="absolute inset-0 rounded-xl bg-white/[0.04]" />}
+        {isPending && <Skeleton className="absolute inset-0 rounded-xl bg-foreground/[0.04]" />}
 
         {(isError || isEmpty) && (
           <div className="absolute inset-0 grid place-items-center text-center">

@@ -124,7 +124,7 @@ export function HolderRow({
                   </Badge>
                 )}
                 {holder.isProgram && (
-                  <Badge variant="outline" className="border-white/15 bg-white/5 text-muted-foreground">
+                  <Badge variant="outline" className="border-foreground/15 bg-foreground/5 text-muted-foreground">
                     <Cpu aria-hidden />
                     Program account
                   </Badge>
@@ -168,7 +168,7 @@ export function HolderRow({
           </CollapsibleTrigger>
         </div>
 
-        <CollapsibleContent className="space-y-5 border-t border-white/[0.06] p-3 sm:p-4">
+        <CollapsibleContent className="space-y-5 border-t border-foreground/[0.06] p-3 sm:p-4">
           {isScanning && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -363,7 +363,7 @@ export function HolderRow({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
+                      <tbody className="divide-y divide-foreground/[0.06]">
                         {visibleSells.map((sell) => (
                           <tr key={sell.signature}>
                             <td className="py-2 text-muted-foreground">{sell.date}</td>

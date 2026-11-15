@@ -42,7 +42,7 @@ export function TopHolders({ mintAddress, currentPrice }: TopHoldersProps) {
         <ul className="space-y-2">
           {Array.from({ length: 6 }, (_, i) => (
             <li key={i}>
-              <Skeleton className="h-[60px] rounded-xl bg-white/[0.04]" />
+              <Skeleton className="h-[60px] rounded-xl bg-foreground/[0.04]" />
             </li>
           ))}
         </ul>
