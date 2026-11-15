@@ -19,27 +19,7 @@ import { usePriceChart } from "@/hooks/use-price-chart";
 import { useTheme } from "@/hooks/use-theme";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import type { OhlcvItem } from "@/types/birdeye";
-
-const INTERVALS = [
-  { value: "1m", label: "1m" },
-  { value: "5m", label: "5m" },
-  { value: "15m", label: "15m" },
-  { value: "30m", label: "30m" },
-  { value: "1H", label: "1H" },
-  { value: "4H", label: "4H" },
-  { value: "1D", label: "1D" },
-  { value: "1W", label: "1W" },
-];
-
-const DAY = 86_400;
-const RANGES = [
-  { value: DAY, label: "1D" },
-  { value: 5 * DAY, label: "5D" },
-  { value: 30 * DAY, label: "1M" },
-  { value: 90 * DAY, label: "3M" },
-  { value: 180 * DAY, label: "6M" },
-];
+import { CHART_INTERVALS, type Candle, type ChartInterval } from "@/types/chart";
 
 // lightweight-charts draws on a canvas and can't read CSS variables, so each
 // theme's chart colours are spelled out here.
@@ -87,8 +67,8 @@ const themeOptions = (theme: Theme) => {
 };
 
 // Enough decimals to show the smallest price on screen with ~4 significant digits.
-const priceFormatFor = (items: OhlcvItem[]) => {
-  const min = Math.min(...items.map((i) => i.l).filter((v) => v > 0));
+const priceFormatFor = (items: Candle[]) => {
+  const min = Math.min(...items.map((i) => i.low).filter((v) => v > 0));
   const precision = Number.isFinite(min)
     ? Math.min(Math.max(2, Math.ceil(-Math.log10(min)) + 3), 14)
     : 2;
@@ -101,12 +81,10 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
 
   const { theme } = useTheme();
-  const [candleInterval, setCandleInterval] = useState("15m");
-  const [range, setRange] = useState(DAY);
+  const [candleInterval, setCandleInterval] = useState<ChartInterval>("15m");
   const { data: items, isPending, isError, isFetching, refetch } = usePriceChart(
     mintAddress,
-    candleInterval,
-    range
+    candleInterval
   );
 
   useEffect(() => {
@@ -152,11 +130,11 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
     series.applyOptions({ priceFormat: priceFormatFor(items) });
     series.setData(
       items.map((c) => ({
-        time: c.unix_time as UTCTimestamp,
-        open: Number(c.o),
-        high: Number(c.h),
-        low: Number(c.l),
-        close: Number(c.c),
+        time: c.time as UTCTimestamp,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
       }))
     );
     chartRef.current?.timeScale().fitContent();
@@ -175,36 +153,20 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
             size="sm"
             spacing={0}
             value={candleInterval}
-            onValueChange={(v) => v && setCandleInterval(v)}
+            onValueChange={(v) => {
+              const next = CHART_INTERVALS.find((interval) => interval === v);
+              if (next) setCandleInterval(next);
+            }}
             aria-label="Candle interval"
             className="glass-inset rounded-lg p-0.5"
           >
-            {INTERVALS.map((i) => (
+            {CHART_INTERVALS.map((interval) => (
               <ToggleGroupItem
-                key={i.value}
-                value={i.value}
+                key={interval}
+                value={interval}
                 className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground"
               >
-                {i.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <ToggleGroup
-            type="single"
-            size="sm"
-            spacing={0}
-            value={String(range)}
-            onValueChange={(v) => v && setRange(Number(v))}
-            aria-label="Time range"
-            className="glass-inset rounded-lg p-0.5"
-          >
-            {RANGES.map((r) => (
-              <ToggleGroupItem
-                key={r.value}
-                value={String(r.value)}
-                className="h-7 rounded-md! px-2 text-xs text-muted-foreground data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground"
-              >
-                {r.label}
+                {interval}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -223,12 +185,12 @@ export function PriceChart({ mintAddress }: { mintAddress: string }) {
           <div className="absolute inset-0 grid place-items-center text-center">
             <div className="max-w-xs space-y-3">
               <p className="text-sm font-medium">
-                {isError ? "Couldn't load the chart" : "No trades in this range"}
+                {isError ? "Couldn't load the chart" : "No candles for this interval"}
               </p>
               <p className="text-sm text-muted-foreground">
                 {isError
                   ? "The price service didn't respond. Try again in a moment."
-                  : "Pick a longer range or a larger interval."}
+                  : "Try a larger interval."}
               </p>
               {isError && (
                 <Button variant="outline" size="sm" onClick={() => void refetch()}>

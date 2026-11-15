@@ -1,18 +1,20 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import { getPriceChart } from "@/services/price-chart";
+import type { ChartInterval } from "@/types/chart";
 
-export const usePriceChart = (mintAddress: string, interval: string, rangeSeconds: number) =>
+export const usePriceChart = (mintAddress: string, interval: ChartInterval) =>
   useQuery({
-    queryKey: queryKeys.priceChart(mintAddress, interval, rangeSeconds),
-    queryFn: async () => {
-      const now = Math.floor(Date.now() / 1000);
-      const res = await getPriceChart(mintAddress, interval, now - rangeSeconds, now);
-      return res.data?.items ?? [];
-    },
+    queryKey: queryKeys.priceChart(mintAddress, interval),
+    queryFn: ({ signal }) => getPriceChart(mintAddress, interval, signal),
     enabled: !!mintAddress,
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
+    retry: shouldRetry,
   });

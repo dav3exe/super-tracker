@@ -18,9 +18,13 @@ const toErrorResponse = (error: unknown): Response => {
       code: "VALIDATION_ERROR",
     });
   }
-  if (error instanceof UpstreamError) {
+  // An error thrown inside a `use cache` function is re-created on the way
+  // out and loses its class, so provider failures are also matched by name.
+  if (error instanceof UpstreamError || (error instanceof Error && error.name === "UpstreamError")) {
     console.error("Upstream failure:", error.message);
-    const rateLimited = error.upstreamStatus === 429;
+    const rateLimited =
+      (error instanceof UpstreamError && error.upstreamStatus === 429) ||
+      error.message.includes("responded 429");
     return errorResponse(rateLimited ? 503 : 502, {
       message: rateLimited
         ? "A data provider is rate limiting us. Try again in a moment."

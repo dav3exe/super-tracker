@@ -1,51 +1,49 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
-import { FULL_SCAN_PAGES, QUICK_SCAN_PAGES, getTradeHistory } from "@/services/top-holders";
-import type { TradeScanState } from "@/services/top-holders";
+import { getTradeHistoryPage } from "@/services/trade-history";
+import type { TradeHistoryPage } from "@/types/trades";
 
 type TradeHistoryArgs = {
   walletAddress: string;
   mintAddress: string;
-  mintCreatedAt: number | null;
-  totalSupply: number | null;
 };
 
-const tradeHistoryKey = ({ walletAddress, mintAddress, mintCreatedAt, totalSupply }: TradeHistoryArgs) =>
-  queryKeys.tradeHistory(walletAddress, mintAddress, { mintCreatedAt, totalSupply });
-
 /**
- * Quick scan: the wallet's latest 500 swaps at most. Runs only when the
- * holder row is expanded. `scanIncomplete` means older history is unread.
+ * Every change in the holder's balance of this token. Runs only when the
+ * holder row is expanded. A `nextCursor` means older history is still unread.
  */
-export const useTradeHistory = (args: TradeHistoryArgs & { enabled: boolean }) => {
-  const { enabled, ...scanArgs } = args;
-
-  return useQuery({
-    queryKey: tradeHistoryKey(scanArgs),
-    queryFn: ({ signal }) =>
-      getTradeHistory({ ...scanArgs, maxPages: QUICK_SCAN_PAGES, signal }),
-    enabled: !!scanArgs.walletAddress && !!scanArgs.mintAddress && enabled,
-    staleTime: Infinity,
+export const useTradeHistory = ({
+  walletAddress,
+  mintAddress,
+  enabled,
+}: TradeHistoryArgs & { enabled: boolean }) =>
+  useQuery({
+    queryKey: queryKeys.tradeHistory(walletAddress, mintAddress),
+    queryFn: ({ signal }) => getTradeHistoryPage(walletAddress, mintAddress, undefined, signal),
+    enabled: !!walletAddress && !!mintAddress && enabled,
+    staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: 1,
+    retry: shouldRetry,
   });
-};
 
 /**
- * Deeper scan, triggered by "Load more history". Resumes where the last scan
- * stopped and writes its result over the quick scan's cache entry, so the
- * row re-renders with the fuller data.
+ * "Load more history": fetches the next, older page and appends it to the
+ * cached history, so the row recalculates from everything read so far.
  */
-export const useFullTradeHistory = (args: TradeHistoryArgs) => {
+export const useOlderTradeHistory = ({ walletAddress, mintAddress }: TradeHistoryArgs) => {
   const queryClient = useQueryClient();
+  const key = queryKeys.tradeHistory(walletAddress, mintAddress);
 
   return useMutation({
-    mutationFn: (resume: TradeScanState) =>
-      getTradeHistory({ ...args, maxPages: FULL_SCAN_PAGES, resume }),
-    onSuccess: (result) => {
-      queryClient.setQueryData(tradeHistoryKey(args), result);
+    mutationFn: (cursor: string) => getTradeHistoryPage(walletAddress, mintAddress, cursor),
+    onSuccess: (older) => {
+      queryClient.setQueryData<TradeHistoryPage>(key, (current) => ({
+        events: [...(current?.events ?? []), ...older.events],
+        nextCursor: older.nextCursor,
+      }));
     },
   });
 };

@@ -32,7 +32,33 @@
  *    so it can show appropriate warnings to the user.
  */
 
-import type { TokenOverview } from "@/types/birdeye";
+/** The trading figures the scorer reads, in the shape it was first written for. */
+export interface TokenOverview {
+  v1mUSD?: number;
+  v5mUSD?: number;
+  v1hUSD?: number;
+  v4hUSD?: number;
+  v24hUSD?: number;
+  vBuy5mUSD?: number;
+  vBuy1hUSD?: number;
+  vBuy4hUSD?: number;
+  vBuy24hUSD?: number;
+  vSell5mUSD?: number;
+  vSell1hUSD?: number;
+  vSell4hUSD?: number;
+  vSell24hUSD?: number;
+  v1mChangePercent?: number | null;
+  v5mChangePercent?: number | null;
+  v1hChangePercent?: number | null;
+  v4hChangePercent?: number | null;
+  v24hChangePercent?: number | null;
+  uniqueWallet5m?: number;
+  uniqueWallet1h?: number;
+  uniqueWallet4h?: number;
+  uniqueWallet24h?: number;
+  tokenAgeHours?: number;
+  createdUnixTime?: number;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
