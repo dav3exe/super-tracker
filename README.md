@@ -5,7 +5,8 @@ Solana memecoin analysis on one page. Paste a token mint address and get:
 - **Token header**: price and 24h change, market cap, liquidity, 24h volume, holders, age and links.
 - **Price chart**: the latest 500 candles at 1m, 5m, 15m, 1H, 4H or 1D.
 - **Organic market score**: 0–100 from wallet breadth, buy and sell balance, steady volume and volume against liquidity. A rule of thumb, not a verdict.
-- **Safety checks**: mint and freeze authority, largest holders, the creator's holding and history, liquidity depth.
+- **Safety checks**: mint and freeze authority, largest holders, the creator's holding and history, liquidity depth, and whether liquidity is locked or burned.
+- **Launch buys**: wallets that bought in the same block in the token's first 100 transactions.
 - **Top 10 holders**: pools and program accounts labelled, holders that share a funding wallet flagged, each holder's share of supply, entry, sells and PnL, and a whole-wallet overview on demand.
 
 An analysis lives in the URL (`/?mint=<address>`), so it can be shared and survives a refresh. Light and dark themes.
@@ -36,6 +37,8 @@ The keys are read only on the server. The browser calls this app's own `/api` ro
 | --- | --- | --- | --- |
 | Price, supply, safety facts, trading stats | Jupiter Tokens v2 | None | Free |
 | Website and social links | DexScreener | None | Free |
+| Locked or burned liquidity | RugCheck | None | Free |
+| First 100 transactions (launch buys) | Helius `getTransactionsForAddress` | Required | 10 credits, cached for a day |
 | Candles | GeckoTerminal, then Birdeye | None / optional | Free (30 calls a minute) |
 | SOL price, now and by day | Jupiter, GeckoTerminal | None | Free |
 | Top holders and who owns them | Helius RPC | Required | 3 credits |
@@ -55,6 +58,8 @@ Every route is a public `GET`, validates its input with Zod, and is rate limited
 | `/api/tokens/:mint/chart?interval=15m` | Candles |
 | `/api/tokens/:mint/holders` | Top holders, classified |
 | `/api/tokens/:mint/holders/origins` | Each holder's funder and shared-funder groups |
+| `/api/tokens/:mint/launch` | Buys in the token's first 100 transactions |
+| `/api/tokens/:mint/liquidity` | Share of pooled liquidity that is locked or burned |
 | `/api/wallets/:address/trades?mint=…&cursor=…` | A holder's trades in one token |
 | `/api/wallets/:address/overview` | Holdings and a year of trading PnL |
 

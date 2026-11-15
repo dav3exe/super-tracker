@@ -47,6 +47,7 @@ Each item was its own branch, merged into `dev`.
 4. **`fix/number-accuracy`**: two format bugs fixed; Vitest added with tests for formatting, the trade summary and trade classification.
 5. **`feat/score-and-clusters`**: new organic score (four measured signals, a window that matches the token's real age, no score for a token that is barely trading); the balance-similarity "bundle risk" replaced by a lookup of who funded each top holder's wallet.
 6. **`feat/product-gaps`**: safety checks panel, holder share of supply, shareable URL, search form on React Hook Form and Zod, fuller token header.
+7. **`feat/launch-and-liquidity`**: a liquidity lock check in the safety panel (RugCheck), and a launch panel that finds wallets buying in the same block in the token's first 100 transactions, with matching badges on holders.
 
 ### Verification
 
@@ -69,7 +70,7 @@ Each item was its own branch, merged into `dev`.
 1. **Rotate the keys.** The Birdeye, Helius and Bitquery keys are in public git history (commits `2853898` and `0858952`). The owner will do this. A history rewrite needs the owner's explicit yes and does not undo the leak.
 2. **Vercel environment.** Add `HELIUS_API_KEY` (and optionally `BIRDEYE_API_KEY`, `BIRDEYE_API_URL`); remove the old `NEXT_PUBLIC_*` variables.
 3. **Rate limit and cache are per instance.** For a real global limit, move the counter to a shared store such as Upstash Redis.
-4. **Not checked by the app:** whether liquidity is locked or burned; same-slot launch buys (true bundle detection); the creator's past tokens beyond the count.
+4. **Launch and liquidity checks have limits.** Launch buys read only the first 100 transactions, so later groups are missed. The liquidity lock comes from RugCheck and can't be read for concentrated-liquidity pools (Orca Whirlpool, Meteora DLMM, Raydium CLMM). The creator's past tokens are shown only as a count.
 5. **Score thresholds** in `src/lib/organic-score.ts` and `src/components/token-safety.tsx` are rules of thumb. They have not been fitted to labelled tokens.
 6. **Funder check limits.** Wallets with 1,000 or more transactions are skipped. A shared funder can be an exchange withdrawal wallet, and the UI says so.
 7. **Trades under about 0.003 SOL** are read as transfers, because that is the size of a fee plus token-account rent.

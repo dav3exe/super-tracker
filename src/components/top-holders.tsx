@@ -8,17 +8,20 @@ import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHolderOrigins, useTopHolders } from "@/hooks/use-top-holders";
+import { useLaunchAnalysis } from "@/hooks/use-token-launch";
 
 type TopHoldersProps = {
   mintAddress: string;
   currentPrice: number;
   totalSupply: number | null;
+  creator: string | null;
 };
 
-export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHoldersProps) {
+export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: TopHoldersProps) {
   const { data: holders, isPending, isError, refetch, isFetching } = useTopHolders(mintAddress);
   const originsQuery = useHolderOrigins(mintAddress, Boolean(holders?.length));
   const origins = originsQuery.data;
+  const { analysis: launch } = useLaunchAnalysis({ mintAddress, creator, totalSupply });
 
   // For each wallet, how many other top holders its funder also funded.
   const sharedFunderCounts = new Map<string, number>();
@@ -110,6 +113,8 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHolder
               holder={holder}
               origin={origins?.origins[holder.walletAddress]}
               sharedFunderCount={sharedFunderCounts.get(holder.walletAddress) ?? 0}
+              isCreator={holder.walletAddress === creator}
+              inLaunchGroup={launch?.groupedWallets.has(holder.walletAddress) ?? false}
               rank={i + 1}
               mintAddress={mintAddress}
               currentPrice={currentPrice}

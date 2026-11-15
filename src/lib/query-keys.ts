@@ -5,6 +5,8 @@ export const queryKeys = {
   priceChart: (mint: string, interval: ChartInterval) => ["priceChart", mint, interval] as const,
   topHolders: (mint: string) => ["topHolders", mint] as const,
   holderOrigins: (mint: string) => ["holderOrigins", mint] as const,
+  launchHistory: (mint: string) => ["launchHistory", mint] as const,
+  liquidityLock: (mint: string) => ["liquidityLock", mint] as const,
   tradeHistory: (wallet: string, mint: string) => ["tradeHistory", wallet, mint] as const,
   walletOverview: (wallet: string) => ["walletOverview", wallet] as const,
 };
