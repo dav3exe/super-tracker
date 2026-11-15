@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/theme-toggle";
 import { TokenDashboard } from "@/components/token-dashboard";
 import { TokenProvider } from "@/context/token-context";
 
@@ -10,14 +11,17 @@ export default function Home() {
             <span aria-hidden className="size-2.5 rounded-full bg-primary shadow-[0_0_12px] shadow-primary/60" />
             Super Tracker
           </span>
-          <span className="glass rounded-full px-3 py-1 text-xs text-muted-foreground">Solana</span>
+          <div className="flex items-center gap-2">
+            <span className="glass rounded-full px-3 py-1 text-xs text-muted-foreground">Solana</span>
+            <ThemeToggle />
+          </div>
         </header>
 
         <main className="flex-1 pb-16">
           <TokenDashboard />
         </main>
 
-        <footer className="border-t border-white/[0.06] py-6 text-xs text-muted-foreground">
+        <footer className="border-t border-foreground/[0.06] py-6 text-xs text-muted-foreground">
           Data from Birdeye, Helius and Jupiter. Scores are heuristics, not financial advice.
         </footer>
       </div>

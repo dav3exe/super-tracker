@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 type NoticeTone = "neutral" | "info" | "positive" | "warning" | "negative";
 
 const tones: Record<NoticeTone, { icon: LucideIcon; className: string; iconClass: string }> = {
-  neutral: { icon: Info, className: "bg-white/[0.03] border-white/10", iconClass: "text-muted-foreground" },
+  neutral: { icon: Info, className: "bg-foreground/[0.03] border-foreground/10", iconClass: "text-muted-foreground" },
   info: { icon: Info, className: "bg-info/[0.07] border-info/25", iconClass: "text-info" },
   positive: { icon: CircleCheck, className: "bg-positive/[0.07] border-positive/25", iconClass: "text-positive" },
   warning: { icon: TriangleAlert, className: "bg-warning/[0.07] border-warning/25", iconClass: "text-warning" },

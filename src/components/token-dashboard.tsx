@@ -30,10 +30,10 @@ const CHECKS = [
 
 function Intro() {
   return (
-    <ul className="grid gap-px overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.07] sm:grid-cols-3">
+    <ul className="grid gap-px overflow-hidden rounded-2xl border border-foreground/[0.07] bg-foreground/[0.07] sm:grid-cols-3">
       {CHECKS.map(({ icon: Icon, title, body }) => (
         <li key={title} className="bg-background/70 p-4 backdrop-blur-xl sm:p-5">
-          <Icon aria-hidden className="size-4 text-primary" />
+          <Icon aria-hidden className="size-4 text-primary-ink" />
           <p className="mt-3 text-sm font-medium">{title}</p>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
         </li>
@@ -45,10 +45,10 @@ function Intro() {
 function DashboardSkeleton() {
   return (
     <div className="space-y-4" aria-busy aria-label="Loading token">
-      <Skeleton className="h-[104px] rounded-2xl bg-white/[0.04]" />
+      <Skeleton className="h-[104px] rounded-2xl bg-foreground/[0.04]" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Skeleton className="h-[420px] rounded-2xl bg-white/[0.04] sm:h-[500px]" />
-        <Skeleton className="h-[420px] rounded-2xl bg-white/[0.04] sm:h-[500px]" />
+        <Skeleton className="h-[420px] rounded-2xl bg-foreground/[0.04] sm:h-[500px]" />
+        <Skeleton className="h-[420px] rounded-2xl bg-foreground/[0.04] sm:h-[500px]" />
       </div>
     </div>
   );

@@ -37,7 +37,7 @@ function SignalRow({ label, value, points, maxPoints, hint, unavailable = false 
         aria-valuemin={0}
         aria-valuemax={maxPoints}
         aria-valuenow={unavailable ? 0 : points}
-        className="h-1 overflow-hidden rounded-full bg-white/[0.07]"
+        className="h-1 overflow-hidden rounded-full bg-foreground/[0.07]"
       >
         <div className="h-full rounded-full bg-primary/80" style={{ width: `${pct}%` }} />
       </div>
@@ -173,7 +173,7 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
           aria-valuemax={100}
           aria-valuenow={result.organicScore}
           aria-valuetext={`${result.organicScore} out of 100, ${result.label}`}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]"
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]"
         >
           <div
             className={cn("h-full rounded-full transition-[width] duration-500", style.bar)}
@@ -217,7 +217,7 @@ export function OrganicMarketCheck({ token }: { token: TokenOverview }) {
       </div>
 
       <h3 className="mt-5 text-sm font-medium text-muted-foreground">How the score is built</h3>
-      <ul className="divide-y divide-white/[0.06]">
+      <ul className="divide-y divide-foreground/[0.06]">
         <SignalRow
           label="Fee activity"
           value={`Fees equal ${(result.feeToMcapRatio * 100).toFixed(3)}% of market cap`}
