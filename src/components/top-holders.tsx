@@ -29,10 +29,22 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHolder
   }
   const clusteredWallets = sharedFunderCounts.size;
 
+  const shown = holders?.slice(0, 10) ?? [];
+  const topTenShare =
+    totalSupply && totalSupply > 0 && shown.length > 0
+      ? (shown.filter((h) => !h.isLP && !h.isProgram).reduce((sum, h) => sum + h.uiAmount, 0) /
+          totalSupply) *
+        100
+      : null;
+
   return (
     <Panel
       title="Top 10 holders"
-      description="Open a holder to see their entry, sells, PnL and the rest of their wallet."
+      description={
+        topTenShare !== null
+          ? `The ten largest wallets hold ${topTenShare.toFixed(1)}% of the supply, not counting pools and programs. Open one to see its entry, sells and PnL.`
+          : "Open a holder to see their entry, sells, PnL and the rest of their wallet."
+      }
       aria-busy={isPending}
       actions={
         <Button variant="outline" size="sm" asChild className="glass-inset gap-2">
@@ -92,7 +104,7 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply }: TopHolder
 
       {holders && holders.length > 0 && (
         <ol className="space-y-2">
-          {holders.slice(0, 10).map((holder, i) => (
+          {shown.map((holder, i) => (
             <HolderRow
               key={holder.tokenAccount}
               holder={holder}

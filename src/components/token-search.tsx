@@ -1,21 +1,39 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Search, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToken } from "@/context/token-context";
+import { useToken } from "@/hooks/use-token";
 import { useActiveToken } from "@/hooks/use-token-overview";
-import { solanaAddressSchema } from "@/schemas/address";
 import { cn } from "@/lib/utils";
+import { tokenSearchSchema, type TokenSearchValues } from "@/schemas/token-search";
 
 export function TokenSearch() {
   const { setTokenAddress } = useToken();
   const { tokenAddress, status, query } = useActiveToken();
-  const [value, setValue] = useState("");
-  const [formatError, setFormatError] = useState<string | null>(null);
   const inputId = useId();
   const messageId = useId();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<TokenSearchValues>({
+    resolver: zodResolver(tokenSearchSchema),
+    defaultValues: { mint: "" },
+    // Follows the URL, so the back button and shared links fill the field too.
+    values: { mint: tokenAddress },
+    // First check on submit, then re-check as the address is corrected.
+    mode: "onSubmit",
+    reValidateMode: "onChange",
+  });
+
+  const typed = useWatch({ control, name: "mint" });
 
   // The server's message says what went wrong: not a token, a provider down, rate limited.
   const lookupError =
@@ -24,31 +42,25 @@ export function TokenSearch() {
         ? query.error.message
         : "Couldn't load this token. Try again in a moment."
       : null;
-  const error = formatError ?? lookupError;
+  const error = errors.mint?.message ?? lookupError;
   const isLoading = status === "loading";
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const parsed = solanaAddressSchema.safeParse(value);
-    setFormatError(parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check the address."));
-    if (!parsed.success) return;
-    const address = parsed.data;
-
-    if (address === tokenAddress && status === "error") {
-      void query.refetch();
+  const onSubmit = ({ mint }: TokenSearchValues) => {
+    if (mint === tokenAddress) {
+      // Same token again: retry a failed lookup rather than pushing the same URL.
+      if (status === "error") void query.refetch();
       return;
     }
-    setTokenAddress(address);
+    setTokenAddress(mint);
   };
 
   const handleClear = () => {
-    setValue("");
-    setFormatError(null);
+    reset({ mint: "" });
     setTokenAddress("");
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="w-full">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="w-full">
       <label htmlFor={inputId} className="mb-2 block text-sm font-medium text-muted-foreground">
         Token mint address
       </label>
@@ -60,23 +72,20 @@ export function TokenSearch() {
           />
           <Input
             id={inputId}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              if (formatError) setFormatError(null);
-            }}
+            {...register("mint")}
             placeholder="e.g. DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
             autoComplete="off"
             autoCorrect="off"
+            autoCapitalize="off"
             spellCheck={false}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? messageId : undefined}
+            aria-describedby={messageId}
             className={cn(
               "glass h-12 rounded-xl pr-11 pl-10 font-mono text-sm shadow-none md:text-sm",
               "placeholder:font-sans placeholder:text-muted-foreground/70"
             )}
           />
-          {(value || tokenAddress) && (
+          {(typed || tokenAddress) && (
             <button
               type="button"
               onClick={handleClear}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useToken } from "@/context/token-context";
+import { useToken } from "@/hooks/use-token";
 import { ApiClientError, shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import { getTokenOverview } from "@/services/token-overview";
