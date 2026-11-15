@@ -6,24 +6,29 @@ const toSubscript = (n: number) =>
     .map((d) => SUBSCRIPT_DIGITS[Number(d)])
     .join("");
 
+const COMPACT_UNITS = [
+  { value: 1, symbol: "" },
+  { value: 1e3, symbol: "K" },
+  { value: 1e6, symbol: "M" },
+  { value: 1e9, symbol: "B" },
+  { value: 1e12, symbol: "T" },
+];
+
 /** 1_250_000 → "1.25M". Returns "N/A" for missing values. */
 export const formatCompact = (amount: number | null | undefined): string => {
   if (amount == null || Number.isNaN(amount)) return "N/A";
 
   const abs = Math.abs(amount);
-  const units = [
-    { value: 1e12, symbol: "T" },
-    { value: 1e9, symbol: "B" },
-    { value: 1e6, symbol: "M" },
-    { value: 1e3, symbol: "K" },
-  ];
+  let index = COMPACT_UNITS.findLastIndex((unit) => abs >= unit.value);
+  if (index < 0) index = 0;
 
-  for (const unit of units) {
-    if (abs >= unit.value) {
-      return `${parseFloat((amount / unit.value).toFixed(2))}${unit.symbol}`;
-    }
+  let scaled = parseFloat((amount / COMPACT_UNITS[index].value).toFixed(2));
+  // 999,999 rounds to 1000K; show that as 1M instead.
+  if (Math.abs(scaled) >= 1000 && index < COMPACT_UNITS.length - 1) {
+    index += 1;
+    scaled = parseFloat((amount / COMPACT_UNITS[index].value).toFixed(2));
   }
-  return parseFloat(amount.toFixed(2)).toString();
+  return `${scaled}${COMPACT_UNITS[index].symbol}`;
 };
 
 /** 1234.5 → "$1,234.50" */
@@ -58,12 +63,14 @@ export const formatTokenPrice = (price: number, significant = 4): string => {
   if (price >= 1) {
     return price.toLocaleString("en-US", { maximumFractionDigits: 4 });
   }
-  if (price >= 0.001) return price.toPrecision(significant);
+  // Round first, then read the exponent, so a carry (0.00099996 → 0.001)
+  // lands in the right place instead of dropping a digit.
+  const [mantissa, exponent] = price.toExponential(significant - 1).split("e");
+  const leadingZeros = -Number(exponent) - 1;
+  if (leadingZeros < 3) return Number(`${mantissa}e${exponent}`).toPrecision(significant);
 
-  // Zeros between the decimal point and the first significant digit.
-  const leadingZeros = -Math.floor(Math.log10(price)) - 1;
-  const digits = Math.round(price * 10 ** (leadingZeros + significant));
-  return `0.0${toSubscript(leadingZeros)}${String(digits).replace(/0+$/, "") || "0"}`;
+  const digits = mantissa.replace(".", "").replace(/0+$/, "") || "0";
+  return `0.0${toSubscript(leadingZeros)}${digits}`;
 };
 
 export const shortenAddress = (address: string, chars = 4): string =>

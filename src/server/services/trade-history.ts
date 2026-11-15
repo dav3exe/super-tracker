@@ -12,7 +12,7 @@ import type { TradeEvent, TradeHistoryPage, TradeKind } from "@/types/trades";
 /** Requests per call. Each page is up to 100 transactions that moved this token. */
 const MAX_PAGES = 5;
 
-const toTradeEvent = (
+export const toTradeEvent = (
   deltas: WalletDeltas,
   mint: string,
   priceSol: (timestamp: number) => number
