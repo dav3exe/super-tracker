@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Tone } from "@/components/stat";
 import { useLaunchAnalysis, useLiquidityLock } from "@/hooks/use-token-launch";
 import { scoreOrganicMarket } from "@/lib/organic-score";
-import { buildSafetyChecks, summarizeSafetyChecks } from "@/lib/safety-checks";
+import { buildSafetyChecks, summarizeSafetyVerdict } from "@/lib/safety-checks";
 import { cn } from "@/lib/utils";
 import type { TokenOverview } from "@/types/token";
 
@@ -39,8 +39,6 @@ export function TokenVerdict({ token }: { token: TokenOverview }) {
 
   const lockQuery = useLiquidityLock(token.address);
   const checks = buildSafetyChecks(token, { lock: lockQuery.data, isPending: lockQuery.isPending });
-  const risks = checks.filter((c) => c.status === "bad").length;
-  const cautions = checks.filter((c) => c.status === "caution").length;
 
   const score = scoreOrganicMarket(token, now);
   const launch = useLaunchAnalysis({
@@ -52,17 +50,7 @@ export function TokenVerdict({ token }: { token: TokenOverview }) {
   const safety: Finding = {
     href: `#${SECTION_IDS.safety}`,
     label: "Safety checks",
-    value:
-      risks > 0 ? plural(risks, "risk") : cautions > 0 ? plural(cautions, "caution") : "No risks found",
-    tone: risks > 0 ? "negative" : cautions > 0 ? "warning" : "positive",
-    // Name what was flagged; the count is already the headline.
-    detail:
-      risks > 0 || cautions > 0
-        ? checks
-            .filter((c) => c.status === (risks > 0 ? "bad" : "caution"))
-            .map((c) => c.label)
-            .join(", ")
-        : summarizeSafetyChecks(checks),
+    ...summarizeSafetyVerdict(checks),
   };
 
   const trading: Finding =
@@ -94,8 +82,11 @@ export function TokenVerdict({ token }: { token: TokenOverview }) {
     ? { ...launchBase, value: "Checking…", tone: "muted", detail: "Reading the first transactions" }
     : !launch.analysis
       ? { ...launchBase, value: "Couldn't check", tone: "muted", detail: "The launch lookup failed" }
-      : groupedWallets === 0
-        ? { ...launchBase, value: "No groups found", tone: "default", detail: "No wallets bought in the same block" }
+      : launch.history?.buys.length === 0
+        ? // Nothing was bought in the transactions read, so there is no launch buying to judge.
+          { ...launchBase, value: "Couldn't tell", tone: "muted", detail: "Its first transactions aren't purchases" }
+        : groupedWallets === 0
+          ? { ...launchBase, value: "No groups found", tone: "default", detail: "No wallets bought in the same block" }
         : {
             ...launchBase,
             value:

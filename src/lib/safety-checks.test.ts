@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildSafetyChecks, summarizeSafetyChecks, type LockState } from "@/lib/safety-checks";
+import {
+  buildSafetyChecks,
+  summarizeSafetyChecks,
+  summarizeSafetyVerdict,
+  type LockState,
+} from "@/lib/safety-checks";
 import type { TokenOverview } from "@/types/token";
 
 const token = (overrides: Partial<TokenOverview> = {}): TokenOverview => ({
@@ -98,6 +103,24 @@ describe("buildSafetyChecks", () => {
     expect(thin.status).toBe("caution");
   });
 
+  it("does not call a multi-million-dollar pool thin because the market cap is large", () => {
+    // BONK-sized: a $5.7M pool is under 3% of a $209M market cap, but it absorbs ordinary trades.
+    const depth = find(
+      buildSafetyChecks(token({ liquidity: 5_700_000, marketCap: 209_000_000 }), locked),
+      "Liquidity depth"
+    );
+    expect(depth.status).toBe("good");
+    expect(depth.detail).toContain("2.73% of market cap");
+  });
+
+  it("still flags a mid-sized pool that is thin for its market cap", () => {
+    const depth = find(
+      buildSafetyChecks(token({ liquidity: 900_000, marketCap: 200_000_000 }), locked),
+      "Liquidity depth"
+    );
+    expect(depth.status).toBe("bad");
+  });
+
   it("does not warn about thin liquidity when the pool is deep", () => {
     const depth = find(buildSafetyChecks(token(), locked), "Liquidity depth");
     expect(depth.status).toBe("good");
@@ -128,5 +151,69 @@ describe("buildSafetyChecks", () => {
     );
     expect(partial.status).toBe("bad");
     expect(concentrated.status).toBe("unknown");
+  });
+});
+
+describe("summarizeSafetyVerdict", () => {
+  const unknownAudit = {
+    mintAuthorityDisabled: null,
+    freezeAuthorityDisabled: null,
+    topHoldersPercentage: null,
+    devBalancePercentage: null,
+    devMints: null,
+  };
+
+  it("says no risks were found only when every check passed", () => {
+    const verdict = summarizeSafetyVerdict(buildSafetyChecks(token(), locked));
+    expect(verdict).toMatchObject({ value: "No risks found", tone: "positive" });
+  });
+
+  it("does not reassure when nothing could be checked", () => {
+    const checks = buildSafetyChecks(token({ audit: unknownAudit, liquidity: null }), {
+      lock: undefined,
+      isPending: false,
+    });
+    const verdict = summarizeSafetyVerdict(checks);
+    expect(verdict).toMatchObject({ value: "Couldn't check", tone: "muted" });
+  });
+
+  it("says how many checks passed when some couldn't be read", () => {
+    const checks = buildSafetyChecks(token(), {
+      lock: { status: "unmeasurable", reason: "concentrated" },
+      isPending: false,
+    });
+    const verdict = summarizeSafetyVerdict(checks);
+    expect(verdict.value).toBe("No risks in 6 of 7 checks");
+    expect(verdict.tone).toBe("default");
+    expect(verdict.detail).toBe("Not checked: Liquidity lock");
+  });
+
+  it("waits for a check that is still loading before saying anything positive", () => {
+    const verdict = summarizeSafetyVerdict(buildSafetyChecks(token(), { lock: undefined, isPending: true }));
+    expect(verdict).toMatchObject({ value: "Checking…", tone: "muted" });
+  });
+
+  it("leads with risks, and names them", () => {
+    const checks = buildSafetyChecks(
+      token({ audit: { ...token().audit, mintAuthorityDisabled: false, topHoldersPercentage: 30 } }),
+      locked
+    );
+    expect(summarizeSafetyVerdict(checks)).toEqual({
+      value: "1 risk",
+      tone: "negative",
+      detail: "Mint authority",
+    });
+  });
+
+  it("reports cautions when there is no risk", () => {
+    const checks = buildSafetyChecks(
+      token({ audit: { ...token().audit, topHoldersPercentage: 30, devMints: 5 } }),
+      locked
+    );
+    expect(summarizeSafetyVerdict(checks)).toEqual({
+      value: "2 cautions",
+      tone: "warning",
+      detail: "Largest holders, Creator's history",
+    });
   });
 });

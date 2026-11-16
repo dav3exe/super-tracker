@@ -106,7 +106,16 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: 
           {origins &&
             (clusteredWallets > 0
               ? `${clusteredWallets} of the top holders share a funding wallet with another top holder.`
-              : "No two top holders share a funding wallet.")}
+              : origins.failedLookups > 0
+                ? "No shared funding wallet among the wallets that could be checked."
+                : "No two top holders share a funding wallet.")}
+          {origins && origins.failedLookups > 0 && (
+            <span className="text-warning">
+              {" "}
+              {origins.failedLookups} wallet{origins.failedLookups > 1 ? "s" : ""} couldn&apos;t be
+              checked.
+            </span>
+          )}
         </p>
       )}
 
@@ -143,8 +152,9 @@ export function TopHolders({ mintAddress, currentPrice, totalSupply, creator }: 
         </p>
         <p>
           A holder&apos;s entry and PnL come from every transaction that changed its balance of
-          this token. Trades under about 0.003 SOL are read as transfers, because that is the size
-          of a network fee plus account rent.
+          this token. Network fees and the rent for opening an account aren&apos;t counted as a
+          payment, so tokens that were claimed or sent to a wallet read as transfers, not buys.
+          Trades under about 0.003 SOL are read as transfers too.
         </p>
       </HowItWorks>
     </Panel>

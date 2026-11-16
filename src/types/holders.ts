@@ -25,6 +25,9 @@ export interface FundingCluster {
 }
 
 export interface HolderOrigins {
+  /** Keyed by wallet. A wallet whose lookup failed has no entry. */
   origins: Record<string, WalletOrigin>;
   clusters: FundingCluster[];
+  /** Wallets whose lookup failed, so nothing is known about their funding. */
+  failedLookups: number;
 }

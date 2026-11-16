@@ -1,31 +1,30 @@
 import { cacheLife } from "next/cache";
 import { heliusRpc } from "@/server/helius";
+import {
+  SOL_PAYMENT_THRESHOLD,
+  STABLE_PAYMENT_THRESHOLD,
+  getWalletDeltas,
+  type RawTransaction,
+} from "@/server/services/wallet-history";
 import type { EarlyBuy, LaunchHistory } from "@/types/launch";
 
 /** One page: the token's first 100 transactions, for 10 Helius credits. */
 const EARLY_TRANSACTIONS = 100;
 
-type TokenBalance = {
-  mint: string;
-  owner?: string;
-  uiTokenAmount: { amount: string; decimals: number };
-};
-
-export type EarlyTransaction = {
+export type EarlyTransaction = Omit<RawTransaction, "transaction"> & {
   slot: number;
-  blockTime: number | null;
   transaction: {
     signatures: string[];
     message: { accountKeys: { pubkey: string; signer?: boolean }[] };
   };
-  meta: { preTokenBalances?: TokenBalance[]; postTokenBalances?: TokenBalance[] } | null;
 };
 
 /**
- * Who ended a transaction with more of the token than they started with,
- * counting only wallets that signed it. A buyer signs their own purchase;
- * the pool or bonding curve that hands the tokens over does not, and neither
- * does someone who is simply sent tokens.
+ * Wallets that signed a transaction, ended it with more of the token, and
+ * paid SOL or a stablecoin for it. A buyer signs and pays for their own
+ * purchase. The pool that hands the tokens over doesn't sign, and a creator
+ * minting the supply or a wallet claiming an airdrop pays nothing but the
+ * fee and rent, so neither is a buy.
  */
 export const findEarlyBuys = (transactions: EarlyTransaction[], mint: string): EarlyBuy[] => {
   const launchSlot = transactions[0]?.slot;
@@ -33,31 +32,23 @@ export const findEarlyBuys = (transactions: EarlyTransaction[], mint: string): E
 
   const buys: EarlyBuy[] = [];
   for (const tx of transactions) {
-    if (!tx.meta) continue;
+    const signers = tx.transaction.message.accountKeys.filter((k) => k.signer).map((k) => k.pubkey);
 
-    const signers = new Set(
-      tx.transaction.message.accountKeys.filter((k) => k.signer).map((k) => k.pubkey)
-    );
-    const deltas = new Map<string, number>();
-    const add = (balances: TokenBalance[] | undefined, sign: 1 | -1) => {
-      for (const b of balances ?? []) {
-        if (b.mint !== mint || !b.owner) continue;
-        const amount = Number(b.uiTokenAmount.amount) / 10 ** b.uiTokenAmount.decimals;
-        deltas.set(b.owner, (deltas.get(b.owner) ?? 0) + sign * amount);
-      }
-    };
-    add(tx.meta.postTokenBalances, 1);
-    add(tx.meta.preTokenBalances, -1);
+    for (const wallet of signers) {
+      const deltas = getWalletDeltas(tx, wallet);
+      const tokens = deltas?.tokens.get(mint) ?? 0;
+      if (!deltas || tokens <= 0) continue;
 
-    for (const [wallet, tokens] of deltas) {
-      if (tokens > 0 && signers.has(wallet)) {
-        buys.push({
-          wallet,
-          signature: tx.transaction.signatures[0],
-          blocksAfterLaunch: tx.slot - launchSlot,
-          tokens,
-        });
-      }
+      const paid =
+        -deltas.sol > SOL_PAYMENT_THRESHOLD || -deltas.stableUsd > STABLE_PAYMENT_THRESHOLD;
+      if (!paid) continue;
+
+      buys.push({
+        wallet,
+        signature: tx.transaction.signatures[0],
+        blocksAfterLaunch: tx.slot - launchSlot,
+        tokens,
+      });
     }
   }
   return buys;

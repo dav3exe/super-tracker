@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { UpstreamError } from "@/server/errors";
 import { heliusRpc } from "@/server/helius";
 import { getTopHoldersWithOwners } from "@/server/services/top-holders";
 import type { FundingCluster, HolderOrigins, WalletOrigin } from "@/types/holders";
@@ -12,21 +13,23 @@ type ParsedTransaction = {
   transaction: { message: { accountKeys: { pubkey: string }[] } };
 } | null;
 
-const UNKNOWN: WalletOrigin = { txCount: null, firstSeen: null, funder: null };
+/** A wallet too busy or too old to trace: a real answer, not a failed lookup. */
+const UNTRACEABLE: WalletOrigin = { txCount: null, firstSeen: null, funder: null };
 
 /**
  * Two cheap requests per wallet. A wallet with fewer than 1,000 transactions
  * returns its whole history in one page, so the last entry is its first
  * transaction, and whoever paid that transaction's fee is who funded it.
- * Older, busier wallets are left as unknown: they aren't freshly made.
+ * Older, busier wallets are left untraced: they aren't freshly made.
+ * Returns null when the lookup itself failed, which says nothing about the wallet.
  */
-const getWalletOrigin = async (wallet: string): Promise<WalletOrigin> => {
+const getWalletOrigin = async (wallet: string): Promise<WalletOrigin | null> => {
   try {
     const signatures = await heliusRpc<SignatureInfo[]>("getSignaturesForAddress", [
       wallet,
       { limit: SIGNATURE_LIMIT },
     ]);
-    if (signatures.length === 0 || signatures.length >= SIGNATURE_LIMIT) return UNKNOWN;
+    if (signatures.length === 0 || signatures.length >= SIGNATURE_LIMIT) return UNTRACEABLE;
 
     const first = signatures[signatures.length - 1];
     const tx = await heliusRpc<ParsedTransaction>("getTransaction", [
@@ -43,7 +46,7 @@ const getWalletOrigin = async (wallet: string): Promise<WalletOrigin> => {
   } catch (error) {
     // One wallet failing shouldn't hide the others' results.
     console.warn("Wallet origin lookup failed:", error);
-    return UNKNOWN;
+    return null;
   }
 };
 
@@ -69,7 +72,6 @@ export const findFundingClusters = (origins: Record<string, WalletOrigin>): Fund
 /** Origins of the top holders' wallets, and which of them share a funder. */
 export const getHolderOrigins = async (mint: string): Promise<HolderOrigins> => {
   "use cache";
-  cacheLife({ stale: 600, revalidate: 900, expire: 3600 });
 
   const holders = await getTopHoldersWithOwners(mint);
   const wallets = [
@@ -77,13 +79,25 @@ export const getHolderOrigins = async (mint: string): Promise<HolderOrigins> => 
   ];
 
   const origins: Record<string, WalletOrigin> = {};
+  let failedLookups = 0;
   for (let i = 0; i < wallets.length; i += CONCURRENCY) {
     const batch = wallets.slice(i, i + CONCURRENCY);
     const results = await Promise.all(batch.map(getWalletOrigin));
     batch.forEach((wallet, index) => {
-      origins[wallet] = results[index];
+      const origin = results[index];
+      if (origin) origins[wallet] = origin;
+      else failedLookups += 1;
     });
   }
 
-  return { origins, clusters: findFundingClusters(origins) };
+  // Nothing could be read: fail, so the caller sees an error and nothing is cached.
+  if (wallets.length > 0 && failedLookups === wallets.length) {
+    throw new UpstreamError("Helius", "every wallet origin lookup failed");
+  }
+
+  // A partial answer is kept only briefly, so the missing wallets are retried soon.
+  if (failedLookups > 0) cacheLife({ stale: 15, revalidate: 30, expire: 60 });
+  else cacheLife({ stale: 600, revalidate: 900, expire: 3600 });
+
+  return { origins, clusters: findFundingClusters(origins), failedLookups };
 };

@@ -12,13 +12,16 @@ type TokenBalance = {
   uiTokenAmount: { amount: string; decimals: number };
 };
 
-type RawTransaction = {
+export type RawTransaction = {
   blockTime: number | null;
   transaction: {
     signatures: string[];
+    /** The first key is the fee payer. */
     message: { accountKeys: { pubkey: string }[] };
   };
   meta: {
+    /** Lamports the fee payer was charged, priority fee included. */
+    fee?: number;
     preBalances: number[];
     postBalances: number[];
     preTokenBalances?: TokenBalance[];
@@ -72,7 +75,11 @@ export const getWalletHistoryPage = async (
 export type WalletDeltas = {
   signature: string;
   timestamp: number;
-  /** Net SOL in or out, counting wrapped SOL as SOL. Includes network fees. */
+  /**
+   * Net SOL in or out, counting wrapped SOL as SOL. The network fee and the
+   * rent for accounts the wallet opened are left out: they are the cost of
+   * sending a transaction, not a payment to anyone.
+   */
   sol: number;
   /** Net dollar stablecoins in or out. */
   stableUsd: number;
@@ -83,6 +90,28 @@ export type WalletDeltas = {
 const toUiAmount = (balance: TokenBalance) =>
   Number(balance.uiTokenAmount.amount) / 10 ** balance.uiTokenAmount.decimals;
 
+// Rent for a token account is about 0.002 SOL, a mint 0.0015 and token
+// metadata 0.015. A larger first deposit into a new account is a payment
+// (for example the first buy from a new pool), so it is not treated as rent.
+const RENT_DEPOSIT_MAX_LAMPORTS = 20_000_000;
+
+/**
+ * What the fee payer spent on sending the transaction itself: the network
+ * fee, plus rent for accounts that didn't exist before it. Only the fee payer
+ * bears these, so every other wallet gets 0.
+ */
+const overheadLamports = (meta: NonNullable<RawTransaction["meta"]>, walletIndex: number) => {
+  if (walletIndex !== 0) return 0;
+
+  let rent = 0;
+  meta.postBalances.forEach((post, i) => {
+    if (i !== walletIndex && meta.preBalances[i] === 0 && post > 0 && post <= RENT_DEPOSIT_MAX_LAMPORTS) {
+      rent += post;
+    }
+  });
+  return (meta.fee ?? 0) + rent;
+};
+
 /**
  * What one transaction did to the wallet, read from the before and after
  * balances the chain recorded. That is exact for any swap route, unlike
@@ -92,8 +121,13 @@ export const getWalletDeltas = (tx: RawTransaction, wallet: string): WalletDelta
   if (!tx.meta || !tx.blockTime) return null;
 
   const index = tx.transaction.message.accountKeys.findIndex((k) => k.pubkey === wallet);
-  const nativeSol =
-    index >= 0 ? (tx.meta.postBalances[index] - tx.meta.preBalances[index]) / 1e9 : 0;
+  const nativeLamports =
+    index >= 0 ? tx.meta.postBalances[index] - tx.meta.preBalances[index] : 0;
+  let adjustedLamports = nativeLamports + overheadLamports(tx.meta, index);
+  // If someone else funded the new accounts, adding rent back would turn a
+  // small loss into a gain the wallet never had.
+  if (nativeLamports <= 0 && adjustedLamports > 0) adjustedLamports = 0;
+  const nativeSol = adjustedLamports / 1e9;
 
   const byMint = new Map<string, number>();
   const add = (balances: TokenBalance[] | undefined, sign: 1 | -1) => {
@@ -117,7 +151,8 @@ export const getWalletDeltas = (tx: RawTransaction, wallet: string): WalletDelta
   return { signature: tx.transaction.signatures[0], timestamp: tx.blockTime, sol, stableUsd, tokens };
 };
 
-// A receipt costs a network fee and sometimes rent for a new token account
-// (about 0.002 SOL). SOL movements below this aren't a payment for tokens.
+// Fees and rent are already left out for the fee payer. This floor covers
+// what remains: a wallet that isn't the fee payer, and tips sent to
+// block builders. SOL movements below it aren't a payment for tokens.
 export const SOL_PAYMENT_THRESHOLD = 0.003;
 export const STABLE_PAYMENT_THRESHOLD = 0.01;

@@ -14,6 +14,9 @@ export type LockState = { lock: LiquidityLock | undefined; isPending: boolean };
 // A pool this small can't absorb an ordinary trade, whatever its share of market cap.
 const LIQUIDITY_RISK_USD = 5_000;
 const LIQUIDITY_CAUTION_USD = 25_000;
+// A pool this large absorbs ordinary trades whatever the market cap is. Its
+// share of market cap is always small for a big token, so it isn't judged on that.
+const LIQUIDITY_DEEP_USD = 1_000_000;
 
 /** Worst first, so a risk is never below a pass. */
 const SEVERITY: Record<CheckStatus, number> = { bad: 0, caution: 1, unknown: 2, loading: 3, good: 4 };
@@ -45,6 +48,9 @@ const liquidityDepthCheck = (liquidity: number, marketCap: number | null): Safet
       status: "bad",
       detail: `Only ${usd(liquidity)} in the pool. A small trade moves the price, and a sizeable holding can't be sold.`,
     };
+  }
+  if (liquidity >= LIQUIDITY_DEEP_USD) {
+    return { label, status: "good", detail: `${size}. Deep enough for ordinary trades.` };
   }
   if (depth !== null && depth < 1) {
     return {
@@ -171,3 +177,47 @@ export const summarizeSafetyChecks = (checks: SafetyCheck[]): string =>
   })
     .filter((part) => part !== null)
     .join(", ");
+
+export interface SafetyVerdict {
+  value: string;
+  tone: "negative" | "warning" | "positive" | "default" | "muted";
+  detail: string;
+}
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * The one-line headline for the checks. "No risks found" is only said when
+ * every check gave an answer: a check that failed or is still loading is not
+ * a pass, and a trader would read a green headline as one.
+ */
+export const summarizeSafetyVerdict = (checks: SafetyCheck[]): SafetyVerdict => {
+  const withStatus = (status: CheckStatus) => checks.filter((c) => c.status === status);
+  const labels = (list: SafetyCheck[]) => list.map((c) => c.label).join(", ");
+
+  const bad = withStatus("bad");
+  if (bad.length > 0) return { value: count(bad.length, "risk"), tone: "negative", detail: labels(bad) };
+
+  const cautions = withStatus("caution");
+  if (cautions.length > 0) {
+    return { value: count(cautions.length, "caution"), tone: "warning", detail: labels(cautions) };
+  }
+
+  if (withStatus("loading").length > 0) {
+    return { value: "Checking…", tone: "muted", detail: "Still reading some checks" };
+  }
+
+  const good = withStatus("good");
+  const unknown = withStatus("unknown");
+  if (good.length === 0) {
+    return { value: "Couldn't check", tone: "muted", detail: "None of the checks returned an answer" };
+  }
+  if (unknown.length > 0) {
+    return {
+      value: `No risks in ${good.length} of ${checks.length} checks`,
+      tone: "default",
+      detail: `Not checked: ${labels(unknown)}`,
+    };
+  }
+  return { value: "No risks found", tone: "positive", detail: summarizeSafetyChecks(checks) };
+};

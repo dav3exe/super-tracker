@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { notFound } from "@/server/errors";
 import { heliusRpc } from "@/server/helius";
 import type { Holder } from "@/types/holders";
 
@@ -6,11 +7,7 @@ type RawHolder = { address: string; uiAmount: number };
 
 const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 
-type ParsedMintAccount = {
-  value: { data?: { parsed?: { info?: { decimals?: number } } } } | null;
-};
 type LargestTokenAccount = { address: string; uiAmount: number | null };
-type DasTokenAccountsResult = { token_accounts?: { address: string; amount: number }[] };
 type AccountInfo = {
   owner: string;
   data?: { parsed?: { info?: { owner?: string } } } | [string, string];
@@ -20,33 +17,17 @@ type AccountInfo = {
 const getTopHolders = async (
   mintAddress: string
 ): Promise<RawHolder[]> => {
-  // Returns at most 20 accounts.
+  // Returns at most 20 accounts, largest first. An empty list means the mint
+  // has no holders. There is no fallback on purpose: the other way to list a
+  // mint's accounts returns them in no particular order, and showing ten
+  // arbitrary accounts as "top holders" would be wrong.
   const largest = await heliusRpc<{ value: LargestTokenAccount[] }>(
     "getTokenLargestAccounts",
     [mintAddress, { commitment: "finalized" }]
   );
-  if (largest.value.length > 0) {
-    return largest.value.map((acc) => ({
-      address: acc.address,
-      uiAmount: acc.uiAmount ?? 0,
-    }));
-  }
-
-  const [mintInfo, das] = await Promise.all([
-    heliusRpc<ParsedMintAccount>(
-      "getAccountInfo",
-      [mintAddress, { encoding: "jsonParsed" }]
-    ),
-    heliusRpc<DasTokenAccountsResult>(
-      "getTokenAccounts",
-      { mint: mintAddress, limit: 10, options: { showZeroBalance: false } }
-    ),
-  ]);
-  const decimals = mintInfo.value?.data?.parsed?.info?.decimals ?? 6;
-
-  return (das.token_accounts ?? []).map((acc) => ({
+  return largest.value.map((acc) => ({
     address: acc.address,
-    uiAmount: acc.amount / Math.pow(10, decimals),
+    uiAmount: acc.uiAmount ?? 0,
   }));
 };
 
@@ -151,4 +132,17 @@ export const getTopHoldersWithOwners = async (mintAddress: string): Promise<Hold
       isProgram: kind === "program",
     };
   });
+};
+
+/**
+ * Wallet lookups are the most expensive requests the app makes, so they are
+ * only served for wallets the app itself would show: the top holders of a
+ * token. That stops the wallet routes being used as a free lookup service
+ * for any address. The holder list is cached, so this usually costs nothing.
+ */
+export const assertIsTopHolder = async (mintAddress: string, wallet: string): Promise<void> => {
+  const holders = await getTopHoldersWithOwners(mintAddress);
+  if (!holders.some((h) => h.walletAddress === wallet)) {
+    throw notFound("That wallet isn't one of this token's top holders.");
+  }
 };
