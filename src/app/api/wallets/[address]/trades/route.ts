@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { solanaAddressSchema } from "@/schemas/address";
 import { LIMITS, handle } from "@/server/api";
+import { assertIsTopHolder } from "@/server/services/top-holders";
 import { getTradeHistoryPage } from "@/server/services/trade-history";
 
 const querySchema = z.object({
@@ -14,7 +15,8 @@ const querySchema = z.object({
 
 /**
  * GET /api/wallets/:address/trades?mint=…&cursor=…: every change in the
- * wallet's balance of one token, newest first. Public.
+ * wallet's balance of one token, newest first, for a wallet that is a top
+ * holder of that token. Public.
  */
 export async function GET(request: Request, ctx: { params: Promise<{ address: string }> }) {
   return handle(
@@ -27,6 +29,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ address: st
         mint: search.get("mint") ?? "",
         cursor: search.get("cursor") ?? undefined,
       });
+      await assertIsTopHolder(mint, wallet);
       return getTradeHistoryPage(wallet, mint, cursor);
     }
   );

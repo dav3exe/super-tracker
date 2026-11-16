@@ -8,5 +8,5 @@ export const queryKeys = {
   launchHistory: (mint: string) => ["launchHistory", mint] as const,
   liquidityLock: (mint: string) => ["liquidityLock", mint] as const,
   tradeHistory: (wallet: string, mint: string) => ["tradeHistory", wallet, mint] as const,
-  walletOverview: (wallet: string) => ["walletOverview", wallet] as const,
+  walletOverview: (wallet: string, mint: string) => ["walletOverview", wallet, mint] as const,
 };

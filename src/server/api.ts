@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { ApiError, UpstreamError } from "@/server/errors";
+import { readErrorDigest } from "@/server/errors";
 import { takeRateLimit, type RateLimit } from "@/server/rate-limit";
 
 type ErrorBody = { message: string; code: string };
@@ -9,8 +9,12 @@ const errorResponse = (status: number, body: ErrorBody, headers?: HeadersInit) =
 
 /** Turns anything thrown into the API's `{ message, code }` shape. */
 const toErrorResponse = (error: unknown): Response => {
-  if (error instanceof ApiError) {
-    return errorResponse(error.status, { message: error.message, code: error.code });
+  // Read from the digest, not the class: an error thrown inside a `use cache`
+  // function reaches here rebuilt, with only its digest intact.
+  const facts = readErrorDigest(error);
+
+  if (facts?.kind === "api") {
+    return errorResponse(facts.status, { message: facts.message, code: facts.code });
   }
   if (error instanceof ZodError) {
     return errorResponse(400, {
@@ -18,13 +22,9 @@ const toErrorResponse = (error: unknown): Response => {
       code: "VALIDATION_ERROR",
     });
   }
-  // An error thrown inside a `use cache` function is re-created on the way
-  // out and loses its class, so provider failures are also matched by name.
-  if (error instanceof UpstreamError || (error instanceof Error && error.name === "UpstreamError")) {
-    console.error("Upstream failure:", error.message);
-    const rateLimited =
-      (error instanceof UpstreamError && error.upstreamStatus === 429) ||
-      error.message.includes("responded 429");
+  if (facts?.kind === "upstream") {
+    console.error("Upstream failure:", error instanceof Error ? error.message : error);
+    const rateLimited = facts.upstreamStatus === 429;
     return errorResponse(rateLimited ? 503 : 502, {
       message: rateLimited
         ? "A data provider is rate limiting us. Try again in a moment."
@@ -39,12 +39,12 @@ const toErrorResponse = (error: unknown): Response => {
 const clientKey = (request: Request) =>
   request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
-type HandleOptions = {
+type HandleOptions<T> = {
   /** Names the bucket, so cheap and expensive routes are limited separately. */
   name: string;
   rateLimit: RateLimit;
-  /** How long a shared cache (the CDN) may reuse the response. */
-  cacheSeconds?: number;
+  /** How long a shared cache (the CDN) may reuse the response; may depend on the result. */
+  cacheSeconds?: number | ((data: T) => number);
 };
 
 /**
@@ -53,7 +53,7 @@ type HandleOptions = {
  */
 export const handle = async <T>(
   request: Request,
-  { name, rateLimit, cacheSeconds }: HandleOptions,
+  { name, rateLimit, cacheSeconds }: HandleOptions<T>,
   run: () => Promise<T>
 ): Promise<Response> => {
   try {
@@ -67,13 +67,12 @@ export const handle = async <T>(
     }
 
     const data = await run();
+    const seconds = typeof cacheSeconds === "function" ? cacheSeconds(data) : cacheSeconds;
     return Response.json(
       { data },
       {
-        headers: cacheSeconds
-          ? {
-              "Cache-Control": `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}`,
-            }
+        headers: seconds
+          ? { "Cache-Control": `public, s-maxage=${seconds}, stale-while-revalidate=${seconds * 2}` }
           : { "Cache-Control": "no-store" },
       }
     );

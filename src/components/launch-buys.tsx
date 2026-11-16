@@ -93,7 +93,15 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
         </Notice>
       )}
 
-      {history && analysis && (
+      {history && history.buys.length === 0 && (
+        <Notice title="Launch buying can't be read for this token">
+          {read === 0
+            ? "No transactions were found for this token."
+            : `None of its first ${read} transactions is a purchase. That is usual for a token that was created and handed out before it started trading, so there is no launch buying here to check.`}
+        </Notice>
+      )}
+
+      {history && history.buys.length > 0 && analysis && (
         <div className="space-y-4">
           <StatGrid>
             <Stat
@@ -135,9 +143,8 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
 
           {analysis.groups.length === 0 ? (
             <Notice title="No same-block groups found">
-              {read === 0
-                ? "No transactions were found for this token."
-                : `None of the buys in the first ${read} transactions shared a block in a way that suggests a bundle.`}
+              None of the buys in the first {read} transactions shared a block in a way that
+              suggests a bundle.
             </Notice>
           ) : (
             <ul className="space-y-2">
@@ -156,8 +163,10 @@ export function LaunchBuys({ token }: { token: TokenOverview }) {
           takes coordination, usually one person sending a bundle of transactions.
         </p>
         <p>
-          A group is any wallet other than the creator buying in the block the token was created
-          in, or three or more wallets buying in the same later block. Tiny dust buys are ignored.
+          A buy is a wallet that signed a transaction, paid SOL or a stablecoin and ended with more
+          of the token. Tokens that were minted, claimed or sent for free don&apos;t count. A group is
+          any wallet other than the creator buying in the block the token was created in, or three
+          or more wallets buying in the same later block. Tiny dust buys are ignored.
         </p>
         <p>
           {history?.reachedEnd

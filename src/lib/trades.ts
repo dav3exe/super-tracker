@@ -16,8 +16,10 @@ export interface TradeSummary {
   usdReceived: number;
   solReceived: number;
 
-  /** Sell proceeds minus the average cost of the tokens sold. */
+  /** Proceeds from selling bought tokens, minus their average cost. */
   realisedUsd: number;
+  /** Proceeds from selling tokens the wallet never bought; left out of PnL. */
+  unmatchedSellUsd: number;
   realisedPct: number | null;
   /** Value of bought tokens still held, minus their cost. Null without a priced buy. */
   unrealisedUsd: number | null;
@@ -65,7 +67,13 @@ export const summarizeTrades = (
   const fractionSold = tokensBought > 0 ? Math.min(tokensSold / tokensBought, 1) : 0;
   const costOfSold = usdSpent * fractionSold;
   const hasBuys = tokensBought > 0;
-  const realisedUsd = hasBuys ? usdReceived - costOfSold : 0;
+
+  // A wallet can sell more than it bought when the rest arrived by transfer.
+  // Those tokens have no cost here, so their share of the proceeds is kept
+  // apart instead of being booked as profit on the tokens that were bought.
+  const matchedShare = tokensSold > 0 ? Math.min(tokensBought / tokensSold, 1) : 0;
+  const matchedProceeds = usdReceived * matchedShare;
+  const realisedUsd = hasBuys ? matchedProceeds - costOfSold : 0;
 
   // Tokens can leave by transfer too, so only what is both bought-and-unsold
   // and still in the wallet counts as an open position.
@@ -91,6 +99,7 @@ export const summarizeTrades = (
     usdReceived,
     solReceived: sum(sells, (e) => e.solAmount),
     realisedUsd,
+    unmatchedSellUsd: usdReceived - matchedProceeds,
     realisedPct: pct(hasBuys ? realisedUsd : null, costOfSold),
     unrealisedUsd,
     unrealisedPct: pct(unrealisedUsd, costOfHeld),

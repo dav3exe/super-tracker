@@ -21,12 +21,20 @@ const toneText = {
 } as const;
 
 /** The holder's whole wallet: value, top holdings and PnL across all tokens. */
-export function WalletOverviewPanel({ walletAddress }: { walletAddress: string }) {
+export function WalletOverviewPanel({
+  walletAddress,
+  mintAddress,
+}: {
+  walletAddress: string;
+  /** The token being analyzed, which this wallet is a top holder of. */
+  mintAddress: string;
+}) {
   // Reading a whole wallet costs far more requests than the rest of the row,
   // so it only runs when asked for.
   const [requested, setRequested] = useState(false);
   const { data, isLoading, isError, isFetching, refetch } = useWalletOverview(
     walletAddress,
+    mintAddress,
     requested
   );
 

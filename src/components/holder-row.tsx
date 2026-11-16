@@ -306,6 +306,14 @@ export function HolderRow({
                 <Stat label="Received" value={formatCompact(trade.tokensTransferredIn)} />
                 <Stat label="Holding" value={formatCompact(holder.uiAmount)} />
                 <Stat label="Value" value={formatUsd(currentValue)} />
+                {trade.unmatchedSellUsd > 0 && (
+                  <Stat
+                    label="Sold for"
+                    value={formatUsd(trade.unmatchedSellUsd)}
+                    hint="Tokens it never paid for"
+                    tone="negative"
+                  />
+                )}
               </dl>
             </Notice>
           )}
@@ -409,6 +417,13 @@ export function HolderRow({
                     tone={pnlTone(trade.totalUsd)}
                   />
                 </StatGrid>
+                {trade.unmatchedSellUsd > 0 && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    This wallet sold more than it bought. {formatUsd(trade.unmatchedSellUsd)} of its
+                    sales were tokens that arrived by transfer, so that money is left out of the
+                    PnL above.
+                  </p>
+                )}
               </section>
             </>
           )}
@@ -470,7 +485,9 @@ export function HolderRow({
             </section>
           )}
 
-          {isWallet && <WalletOverviewPanel walletAddress={holder.walletAddress} />}
+          {isWallet && (
+            <WalletOverviewPanel walletAddress={holder.walletAddress} mintAddress={mintAddress} />
+          )}
         </CollapsibleContent>
       </li>
     </Collapsible>

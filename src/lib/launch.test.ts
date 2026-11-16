@@ -85,11 +85,13 @@ describe("findEarlyBuys", () => {
     owner,
     uiTokenAmount: { amount: String(amount * 1e6), decimals: 6 },
   });
+  /** The signer pays the fee and, unless told otherwise, 1 SOL to the curve. */
   const tx = (
     slot: number,
     signer: string,
     pre: ReturnType<typeof balance>[],
-    post: ReturnType<typeof balance>[]
+    post: ReturnType<typeof balance>[],
+    paidLamports = 1e9
   ): EarlyTransaction => ({
     slot,
     blockTime: 1000 + slot,
@@ -97,7 +99,13 @@ describe("findEarlyBuys", () => {
       signatures: [`sig-${slot}-${signer}`],
       message: { accountKeys: [{ pubkey: signer, signer: true }, { pubkey: "curve" }] },
     },
-    meta: { preTokenBalances: pre, postTokenBalances: post },
+    meta: {
+      fee: 5_000,
+      preBalances: [5e9, 1e9],
+      postBalances: [5e9 - paidLamports - 5_000, 1e9 + paidLamports],
+      preTokenBalances: pre,
+      postTokenBalances: post,
+    },
   });
 
   it("counts the signer who received tokens, not the pool that was minted to", () => {
@@ -124,6 +132,44 @@ describe("findEarlyBuys", () => {
       MINT
     );
     expect(buys).toEqual([]);
+  });
+
+  it("does not count tokens minted or airdropped to the signer, who paid only the fee and rent", () => {
+    const mintToSelf: EarlyTransaction = {
+      slot: 100,
+      blockTime: 1100,
+      transaction: {
+        signatures: ["sig-mint"],
+        message: { accountKeys: [{ pubkey: "dev", signer: true }, { pubkey: "devTokenAccount" }] },
+      },
+      meta: {
+        fee: 5_000,
+        preBalances: [5e9, 0],
+        postBalances: [5e9 - 5_000 - 2_039_280, 2_039_280],
+        preTokenBalances: [],
+        postTokenBalances: [balance("dev", 1_000_000)],
+      },
+    };
+    expect(findEarlyBuys([mintToSelf], MINT)).toEqual([]);
+  });
+
+  it("does not count a claim whose priority fee and rent pass the payment threshold", () => {
+    const claim: EarlyTransaction = {
+      slot: 100,
+      blockTime: 1100,
+      transaction: {
+        signatures: ["sig-claim"],
+        message: { accountKeys: [{ pubkey: "alice", signer: true }, { pubkey: "aliceTokenAccount" }] },
+      },
+      meta: {
+        fee: 1_500_000,
+        preBalances: [5e9, 0],
+        postBalances: [5e9 - 1_500_000 - 2_039_280, 2_039_280],
+        preTokenBalances: [balance("distributor", 1000)],
+        postTokenBalances: [balance("distributor", 900), balance("alice", 100)],
+      },
+    };
+    expect(findEarlyBuys([claim], MINT)).toEqual([]);
   });
 });
 

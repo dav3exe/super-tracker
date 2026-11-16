@@ -28,6 +28,7 @@ npm run dev            # http://localhost:3000
 | `HELIUS_API_KEY` | Yes | Holders, wallet history, portfolio |
 | `BIRDEYE_API_KEY` | No | Fallback chart source |
 | `BIRDEYE_API_URL` | No | Defaults to `https://public-api.birdeye.so` |
+| `HELIUS_DAILY_CREDIT_BUDGET` | No | Most Helius credits the server may spend in a day (UTC). Defaults to `30000` |
 
 The keys are read only on the server. The browser calls this app's own `/api` routes.
 
@@ -61,7 +62,9 @@ Every route is a public `GET`, validates its input with Zod, and is rate limited
 | `/api/tokens/:mint/launch` | Buys in the token's first 100 transactions |
 | `/api/tokens/:mint/liquidity` | Share of pooled liquidity that is locked or burned |
 | `/api/wallets/:address/trades?mint=…&cursor=…` | A holder's trades in one token |
-| `/api/wallets/:address/overview` | Holdings and a year of trading PnL |
+| `/api/wallets/:address/overview?mint=…` | Holdings and a year of trading PnL |
+
+The two wallet routes only answer for a wallet that is one of the top holders of `mint`; any other wallet gets a 404. Once the day's Helius credit budget is spent, routes that need Helius return 503 with the code `BUDGET_EXHAUSTED` until the next UTC day.
 
 ## Scripts
 

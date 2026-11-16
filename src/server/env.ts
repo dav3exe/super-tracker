@@ -12,6 +12,12 @@ const envSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().default("https://public-api.birdeye.so")
   ),
+  // The free plan gives 1,000,000 credits a month, about 33,000 a day.
+  // Empty means "not set"; coercing "" would give 0 and block every request.
+  HELIUS_DAILY_CREDIT_BUDGET: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().positive().default(30_000)
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

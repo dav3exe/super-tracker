@@ -34,7 +34,11 @@ export const apiGet = async <T>(path: string, signal?: AbortSignal): Promise<T> 
   return body.data as T;
 };
 
-/** Retrying a bad address or a missing token only repeats the same answer. */
-export const shouldRetry = (failureCount: number, error: unknown) =>
-  !(error instanceof ApiClientError && error.status < 500 && error.status !== 429) &&
-  failureCount < 2;
+/** Retrying a bad address, a missing token or a spent daily allowance only repeats the same answer. */
+export const shouldRetry = (failureCount: number, error: unknown) => {
+  if (error instanceof ApiClientError) {
+    if (error.code === "BUDGET_EXHAUSTED") return false;
+    if (error.status < 500 && error.status !== 429) return false;
+  }
+  return failureCount < 2;
+};

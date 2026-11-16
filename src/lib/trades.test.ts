@@ -92,13 +92,33 @@ describe("summarizeTrades", () => {
     expect(summary.tokensBought).toBe(0);
   });
 
-  it("caps the sold share at everything bought", () => {
-    // Sold more than was bought (the rest arrived by transfer).
+  it("counts only the bought share of a sale as profit when more was sold than bought", () => {
+    // 600 sold, but only 100 were bought; the other 500 arrived by transfer.
     const summary = summarizeTrades(
       [event("transfer_in", 1000), event("buy", 100, 10), event("sell", 600, 90)],
       holding(500, 1)
     );
-    expect(summary.realisedUsd).toBe(80);
+    // A sixth of the $90 belongs to the bought tokens: $15 against their $10 cost.
+    expect(summary.realisedUsd).toBeCloseTo(5);
+    expect(summary.realisedPct).toBeCloseTo(50);
+    expect(summary.unmatchedSellUsd).toBeCloseTo(75);
     expect(summary.unrealisedUsd).toBe(0);
+  });
+
+  it("reports every sale as unmatched when nothing was bought", () => {
+    const summary = summarizeTrades(
+      [event("transfer_in", 1000), event("sell", 400, 200)],
+      holding(600, 1)
+    );
+    expect(summary.realisedUsd).toBe(0);
+    expect(summary.unmatchedSellUsd).toBe(200);
+  });
+
+  it("has no unmatched sales when everything sold was bought", () => {
+    const summary = summarizeTrades(
+      [event("buy", 1000, 100), event("sell", 250, 60)],
+      holding(750, 0.2)
+    );
+    expect(summary.unmatchedSellUsd).toBe(0);
   });
 });

@@ -9,7 +9,12 @@ import { getHolderOrigins } from "@/server/services/holder-origins";
 export async function GET(request: Request, ctx: { params: Promise<{ mint: string }> }) {
   return handle(
     request,
-    { name: "origins", rateLimit: LIMITS.heavy, cacheSeconds: 600 },
+    {
+      name: "origins",
+      rateLimit: LIMITS.heavy,
+      // A partial answer shouldn't sit in the CDN while the missing wallets could be retried.
+      cacheSeconds: (origins) => (origins.failedLookups > 0 ? 30 : 600),
+    },
     async () => {
       const mint = solanaAddressSchema.parse((await ctx.params).mint);
       return getHolderOrigins(mint);
