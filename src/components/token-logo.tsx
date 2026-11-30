@@ -25,7 +25,7 @@ export function TokenLogo({ src, symbol, size = 40, className }: TokenLogoProps)
         aria-hidden
         style={style}
         className={cn(
-          "grid shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-muted-foreground",
+          "grid shrink-0 place-items-center rounded-full bg-foreground/10 text-xs font-semibold text-muted-foreground",
           className
         )}
       >
@@ -43,7 +43,7 @@ export function TokenLogo({ src, symbol, size = 40, className }: TokenLogoProps)
       unoptimized
       onError={() => setFailed(true)}
       style={style}
-      className={cn("shrink-0 rounded-full bg-white/5 object-cover", className)}
+      className={cn("shrink-0 rounded-full bg-foreground/5 object-cover", className)}
     />
   );
 }
