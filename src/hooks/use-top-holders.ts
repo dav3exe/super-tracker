@@ -1,54 +1,30 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
-import {
-  detectBundling,
-  getMintCreationTimestamp,
-  getMultipleAccountOwners,
-  getPoolAddressesForMint,
-  getTopHolders,
-} from "@/services/top-holders";
-import type { AnalyzedHolder } from "@/types/holders";
-
-const fetchHoldersWithOwners = async (mintAddress: string): Promise<AnalyzedHolder[]> => {
-  const [rawHolders, poolOwners] = await Promise.all([
-    getTopHolders(mintAddress),
-    getPoolAddressesForMint(mintAddress),
-  ]);
-
-  const accountInfos = await getMultipleAccountOwners(rawHolders.map((h) => h.address));
-
-  return detectBundling(
-    rawHolders.map((h, i) => {
-      const { owner } = accountInfos[i];
-      return {
-        tokenAccount: h.address,
-        walletAddress: owner,
-        uiAmount: h.uiAmount,
-        // The holder's owner is a program account we identified as a pool.
-        isLP: poolOwners.has(owner),
-      };
-    })
-  );
-};
+import { getHolderOrigins, getTopHolders } from "@/services/top-holders";
 
 export const useTopHolders = (mintAddress: string, enabled = true) =>
   useQuery({
     queryKey: queryKeys.topHolders(mintAddress),
-    queryFn: () => fetchHoldersWithOwners(mintAddress),
+    queryFn: ({ signal }) => getTopHolders(mintAddress, signal),
     enabled: !!mintAddress && enabled,
-    staleTime: 2 * 60 * 1000,
-    retry: 2,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: shouldRetry,
   });
 
-// Fetched once per token and shared by every holder row, so expanding a row
-// never triggers its own full scan of the mint's signatures.
-export const useMintCreatedAt = (mintAddress: string, enabled = true) =>
+/**
+ * Where the top holders' wallets were funded from. Loaded after the list is
+ * on screen, since it takes a few seconds and the list is useful without it.
+ */
+export const useHolderOrigins = (mintAddress: string, enabled: boolean) =>
   useQuery({
-    queryKey: queryKeys.mintCreatedAt(mintAddress),
-    queryFn: () => getMintCreationTimestamp(mintAddress),
+    queryKey: queryKeys.holderOrigins(mintAddress),
+    queryFn: ({ signal }) => getHolderOrigins(mintAddress, signal),
     enabled: !!mintAddress && enabled,
-    staleTime: Infinity,
-    retry: 1,
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: shouldRetry,
   });

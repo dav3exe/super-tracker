@@ -1,76 +1,49 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { shouldRetry } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
-import { getFullTradeHistory, getTradeHistory } from "@/services/top-holders";
-import type { TradeHistory } from "@/services/top-holders";
-import type { EnhancedTransaction } from "@/types/helius";
+import { getTradeHistoryPage } from "@/services/trade-history";
+import type { TradeHistoryPage } from "@/types/trades";
 
 type TradeHistoryArgs = {
   walletAddress: string;
   mintAddress: string;
-  currentBalance: number;
-  mintCreatedAt: number | null;
-  totalSupply: number | null;
 };
 
-const tradeHistoryKey = ({
+/**
+ * Every change in the holder's balance of this token. Runs only when the
+ * holder row is expanded. A `nextCursor` means older history is still unread.
+ */
+export const useTradeHistory = ({
   walletAddress,
   mintAddress,
-  currentBalance,
-  mintCreatedAt,
-  totalSupply,
-}: TradeHistoryArgs) =>
-  queryKeys.tradeHistory(walletAddress, mintAddress, { currentBalance, mintCreatedAt, totalSupply });
-
-/**
- * Quick scan: up to 500 of the wallet's swaps. Runs only when the holder row
- * is expanded. `scanIncomplete` means no buy was found in that window.
- */
-export const useTradeHistory = (args: TradeHistoryArgs & { enabled: boolean }) => {
-  const { walletAddress, mintAddress, currentBalance, mintCreatedAt, totalSupply, enabled } = args;
-
-  return useQuery<TradeHistory | null>({
-    queryKey: queryKeys.tradeHistory(walletAddress, mintAddress, {
-      currentBalance,
-      mintCreatedAt,
-      totalSupply,
-    }),
-    queryFn: () =>
-      getTradeHistory(walletAddress, mintAddress, currentBalance, mintCreatedAt, totalSupply),
+  enabled,
+}: TradeHistoryArgs & { enabled: boolean }) =>
+  useQuery({
+    queryKey: queryKeys.tradeHistory(walletAddress, mintAddress),
+    queryFn: ({ signal }) => getTradeHistoryPage(walletAddress, mintAddress, undefined, signal),
     enabled: !!walletAddress && !!mintAddress && enabled,
-    staleTime: Infinity,
-    retry: 1,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: shouldRetry,
   });
-};
 
 /**
- * Full scan, triggered by "Load full history". Resumes where the quick scan
- * stopped and writes its result over the quick scan's cache entry, so the
- * row re-renders with complete data.
+ * "Load more history": fetches the next, older page and appends it to the
+ * cached history, so the row recalculates from everything read so far.
  */
-export const useFullTradeHistory = (args: TradeHistoryArgs) => {
+export const useOlderTradeHistory = ({ walletAddress, mintAddress }: TradeHistoryArgs) => {
   const queryClient = useQueryClient();
+  const key = queryKeys.tradeHistory(walletAddress, mintAddress);
 
   return useMutation({
-    mutationFn: ({
-      resumeFromSignature,
-      previousSells,
-    }: {
-      resumeFromSignature: string | undefined;
-      previousSells: EnhancedTransaction[];
-    }) =>
-      getFullTradeHistory(
-        args.walletAddress,
-        args.mintAddress,
-        args.currentBalance,
-        args.mintCreatedAt,
-        previousSells,
-        resumeFromSignature,
-        args.totalSupply
-      ),
-    onSuccess: (result) => {
-      queryClient.setQueryData(tradeHistoryKey(args), result);
+    mutationFn: (cursor: string) => getTradeHistoryPage(walletAddress, mintAddress, cursor),
+    onSuccess: (older) => {
+      queryClient.setQueryData<TradeHistoryPage>(key, (current) => ({
+        events: [...(current?.events ?? []), ...older.events],
+        nextCursor: older.nextCursor,
+      }));
     },
   });
 };

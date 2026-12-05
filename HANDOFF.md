@@ -1,134 +1,158 @@
 # Session handoff: Super Tracker
 
-Last updated: 15 November 2026. Branch `feat/nextjs-migration`, commit `59340b3`.
+Last updated: 16 November 2026.
+
+## 0. Before anything else
+
+- **Uncommitted work.** The fixes for the 16 November audit are in the working tree on branch `fix/audit-findings` (cut from `dev`), not committed. Commit them, then merge into `dev`.
+- **Before giving the app to testers, add a shared store** (for example Upstash Redis) for the rate limit and the Helius credit budget. Today both are counted in memory per server instance, so on Vercel they don't add up across instances (see open item 2). The owner asked to be reminded of this.
+- **Rotate the leaked keys** (open item 1).
 
 ## 1. What the project is
 
 Super Tracker is a Solana memecoin analysis tool. In the owner's words: save memecoin traders time. Whatever they would check across several sites, they get by pasting one token address here.
 
-For a pasted mint address, the page shows:
+For one mint address the page shows:
 
-- **Token summary and price chart:** name, logo, price, market cap, liquidity, and candlesticks from 1 minute to 1 week (Birdeye).
-- **Organic market score (0–100):** four signals.
-  - Fees compared with market cap: up to 30 points.
-  - Unique wallets per $1k of volume: up to 30 points.
-  - Buy and sell balance: up to 20 points.
-  - 1m compared with 5m volume (spike detection): up to 20 points.
+- **Summary:** price, market cap, liquidity, volume, holders, age and links.
+- **Verdict strip:** the three findings a trader wants first (safety, organic score, launch buying), each linking to its panel.
+- **Price chart:** candles from 1 minute to 1 day.
+- **Organic market score:** four signals (wallet breadth, buy and sell balance, steady volume, volume against liquidity), read from a window that matches the token's age.
+- **Safety checks:** mint and freeze authority, holder concentration, the creator's holding and history, liquidity depth and liquidity lock.
+- **Launch buys:** wallets buying in the same block right after launch, in the token's first 100 transactions.
+- **Top 10 holders:** pools and programs labelled, shared funders, new wallets, the creator, launch-group buyers and never-bought wallets flagged. Opening a holder shows its entry, sells and PnL, and on request its whole wallet.
 
-  It also catches Birdeye's "backfilled" windows on very new tokens and warns the user. The thresholds are heuristics and haven't been tested against real data.
-- **Top 10 holders:**
-  - Each holder can be a liquidity pool, a bundled wallet (with a bundle-risk score) or a possible insider (no market buy found).
-  - Expanding a holder shows their entry, current position, PnL, every sell with a Solscan link, and the rest of their wallet: value, largest holdings, and PnL over 1, 3, 6 and 12 months (Helius and Jupiter).
+The repo is `github.com/dav3exe/super-tracker` and is **public**. See [README.md](README.md) for data sources, API routes and setup.
 
-The repo is `github.com/dav3exe/super-tracker` and is **public**.
-
-## 2. Stack and structure
-
-- Next.js 16.4 (App Router, Turbopack, `cacheComponents` and `partialPrefetching` on, as the starter sets them), React 19.3, TypeScript strict.
-- Tailwind CSS 4, shadcn/ui (style `radix-nova`, the `cn` package), lucide icons, sonner for toasts.
-- TanStack React Query 5 (key factory in `src/lib/query-keys.ts`), axios, lightweight-charts 5.
-- Dark-only theme. Near-black base, lime accent `oklch(0.91 0.21 125)` (the original `hsl(75 94% 57%)`), frosted glass panels (the `glass` and `glass-inset` utilities in `src/app/globals.css`) over a fixed ambient glow. The owner asked for the glass look explicitly.
+## 2. Structure
 
 ```
 src/
-  app/          layout, page, providers (React Query, tooltip, toaster), error, not-found, globals.css
-  components/   token-dashboard, token-search, token-summary, price-chart, organic-market-check,
-                top-holders, holder-row, wallet-overview-panel, panel, stat, notice, copy-address, token-logo
-  components/ui shadcn components
-  context/      token-context (only the submitted address)
-  hooks/        use-token-overview (useActiveToken), use-price-chart, use-top-holders,
-                use-trade-history, use-wallet-overview
-  services/     token-overview, price-chart, top-holders, wallet-overview (the API logic)
-  lib/          birdeye and helius clients, format, format-time, token-validation, query-keys,
-                organic/safe-metrics, organic/detect-organic-market
-  types/        birdeye, helius, holders
+  app/            layout, page, providers, error, not-found, globals.css
+  app/api/        Route Handlers: tokens/[mint] (+ chart, holders, holders/origins, launch, liquidity),
+                  wallets/[address] (trades, overview)
+  server/         env, errors, shared handler (api.ts), rate limit, credit budget, http, helius
+  server/services token-overview, price-chart, sol-price, top-holders, holder-origins,
+                  launch-history, liquidity-lock, wallet-history, trade-history, wallet-overview
+  schemas/        Zod: address, token-search
+  services/       thin browser functions that call the app's own /api routes
+  hooks/          use-token (URL state), use-token-overview, use-price-chart, use-top-holders,
+                  use-token-launch, use-trade-history, use-wallet-overview, use-theme
+  lib/            api-client, trades, organic-score, safety-checks, launch, format, format-time,
+                  theme, query-keys
+  components/     dashboard, search, summary, verdict, safety, chart, score, launch buys,
+                  holders, holder row, wallet panel, theme toggle, shared panel/stat/notice
+  types/          token, chart, holders, launch, trades, wallet
 ```
 
-Token state comes from one query. `useActiveToken()` returns `{ token, status: idle | loading | error | invalid | ready }` from a single Birdeye overview request. The chart and holders mount only when the status is `ready`.
+Rules the code follows:
 
-## 3. What has been done
+- The browser never calls a data provider. It calls `/api`, and the keys stay on the server.
+- Every route goes through `handle()` in `src/server/api.ts`: rate limit, Zod validation, `{ data }` or `{ message, code }`.
+- Provider calls are cached with `"use cache"` and `cacheLife`, and responses carry CDN cache headers.
+- Errors carry their status and code in `digest`, because that is all that survives a `use cache` boundary in a production build. `readErrorDigest` in `src/server/errors.ts` reads it back.
+- Every Helius call is charged against a daily credit budget (`src/server/credit-budget.ts`).
+- The wallet routes only answer for a top holder of the `mint` passed with them.
+- A wallet's trades are read from the before and after balances of each transaction. The network fee and rent for new accounts are left out for the fee payer, so a claim or a mint isn't read as a buy.
+- The mint being analyzed lives in the URL (`/?mint=`).
 
-1. **Reviewed the original Vite app** and confirmed the vision with the owner.
-2. **Migrated Vite to Next.js 16 App Router.**
-   - Removed React Router, react-helmet, the theme context, and the copied `vercel.json` (it pointed at an unrelated "eventra" backend).
-   - Removed dead code: `lol.tsx`, `BitqueryChart.tsx` (which held a hardcoded token) and `useEntryPrice`.
-   - Typed every API response, so there's no `any`. Renamed files to kebab-case.
-3. **Redesigned the UI** using the `impeccable` and `frontend-design` skills.
-   - Glass panels, a structured holder list, signal meters, and loading, empty and error states throughout.
-   - Readable tiny prices (`0.0₅2405`), copy-address with a toast, and a mobile-first layout.
-4. **Fixed bugs found during the migration.**
-   - Birdeye rejected the lowercase interval codes `1h/4h/1d/1w` with a 400. They're now `1H/4H/1D/1W`.
-   - "Load full history" dropped the sells the quick scan had found. The full scan is now a mutation that keeps them (`rawSells`) and writes into the quick scan's cache entry.
-   - The trade-history query key now includes its inputs (`currentBalance`, `mintCreatedAt`, `totalSupply`).
-   - Negative unrealised PnL showed a `+` sign.
-   - Mouse-wheel zoom on the chart trapped page scroll. It's now off; drag and pinch still work.
-5. **Renamed env vars** to `NEXT_PUBLIC_BIRDEYE_API_URL`, `NEXT_PUBLIC_BIRDEYE_API_KEY` and `NEXT_PUBLIC_HELIUS_API_KEY`. Added `.env.example` and a README. Wired `@tanstack/eslint-plugin-query` into ESLint.
+## 3. What was done
 
-### Verification at commit `59340b3`
+### 15 November 2026
 
-- `npx tsc --noEmit`, `npm run lint` and `npm run build`: all pass.
-- Checked in the browser at 1440px, 800px and 375px: no sideways scroll.
-- Tested with real data:
-  - BONK: summary, chart and the 15m and 1H intervals.
-  - A small pump.fun token: holders, LP and bundle badges, an expanded insider holder, and the whole-wallet panel.
-  - The EVM-address and malformed-address error messages.
-- **Untested:**
-  - The holder detail with real trades (entry, position, PnL, sells table, "Load full history"). Every holder opened was an insider.
-  - Full keyboard-only and screen-reader passes.
+The Vite app was migrated to Next.js 16 and merged into `main` (PR #1). Then each item below was its own branch, merged into the local `dev`:
 
-## 4. Planned fixes, in priority order
+1. **`fix/data-layer-safety`**: RPC errors throw instead of reading as empty data; holder owners classified in one call; known AMM pools recognised; scans capped and cancellable; the whole-wallet panel on demand.
+2. **`feat/light-mode`**: a brighter dark theme and an icy light theme with a remembered toggle.
+3. **`feat/server-data-layer`**: all data behind Route Handlers; Jupiter for the overview, DexScreener for links, GeckoTerminal for candles with Birdeye as fallback; trades from Helius `getTransactionsForAddress` filtered by mint; SOL priced on the day of each trade.
+4. **`fix/number-accuracy`**: two format bugs fixed; Vitest added.
+5. **`feat/score-and-clusters`**: the new organic score, and a lookup of who funded each top holder's wallet.
+6. **`feat/product-gaps`**: safety checks, holder share of supply, shareable URL, search form on React Hook Form and Zod.
+7. **`feat/launch-and-liquidity`**: the liquidity lock check (RugCheck) and the launch buys panel.
+8. **`feat/design-review-fixes`** and **`feat/design-review-layout`**: the verdict strip, and design fixes to the safety, launch and score panels.
 
-Each was confirmed live or found in code review. None is fixed yet.
+### 16 November 2026
 
-1. **Unbounded Helius scans on large tokens (urgent: burns credits).**
-   - `getPoolAddressesForMint` pages through every token account (1000 per page), with a `getMultipleAccounts` call per page.
-   - `getMintCreationTimestamp` pages through every signature of the mint.
-   - On BONK this made hundreds of requests and only stopped on a page reload.
-   - Fix: cap the work, identify pools another way (e.g. the program owner of the top accounts only), and make both scans cancellable.
-   - Also check whether `getMultipleAccounts` accepts 1000 keys. The RPC limit is believed to be 100, in which case pool detection fails without an error.
-2. **Move the API calls behind Route Handlers** (`app/api/**/route.ts`) so the keys stay on the server. Today the `NEXT_PUBLIC_*` keys ship in the browser bundle.
-3. **SOL price is always the fallback.** Jupiter `price/v3?ids=SOL` returns `{}` (confirmed). Use the wSOL mint `So11111111111111111111111111111111111111112`. The cached SOL price also never refreshes during a session.
-4. **USD accuracy.**
-   - Entry price, USD spent, realised PnL and entry market cap all use today's SOL price, not the price at trade time.
-   - SOL spent is computed two ways. `buildTradeHistory` sums every outgoing transfer, including fees, tips and rent. `getWalletPnlWindow` takes the largest single transfer. Pick one.
-5. **Total supply is never loaded**, so the entry market cap never shows, and the bundling ownership ratio measures shares of the top 10 instead of total supply.
-6. **Birdeye free-tier 429s** when the overview and chart requests fire together. Retry recovers; consider spacing or server-side caching.
-7. **Misleading data in the UI.**
-   - "Stage: Very New" shows when the token's age is unknown (age defaults to 0).
-   - The wallet panel shows "Tokens held 0" and a wallet value that leaves out the searched token.
-8. **Efficiency.** The four PnL windows each re-scan from the newest transaction. Use one scan back to one year, split into the four windows.
-9. **Rule compliance.** Move the search form to React Hook Form + Zod.
-10. **Security cleanup.**
-    - Rotate the Birdeye, Helius and Bitquery keys; the owner will do this. `.env` is in public history (commits `2853898` and `0858952`), and the Bitquery token is in history too.
-    - A history rewrite needs the owner's explicit yes and a force-push. It doesn't undo a leak, so it hasn't been done.
+An audit of `dev` confirmed seven defects. All are fixed on **`fix/audit-findings`** (uncommitted):
 
-**Later, not fixes:**
-- URL state (`?mint=`) so an analysis can be shared.
-- Calibrate the organic-score thresholds against labelled tokens.
-- Larger touch targets for the chart toggles: they're 28px; 44px is the recommendation.
-- Decide whether to turn the React Compiler back on (`reactCompiler` in `next.config.ts`).
+1. **Launch buys counted mints and airdrops.** A buy now needs a wallet that signed, paid SOL or a stablecoin, and gained the token. BONK showed "Creator's own buy: 113.64%"; it no longer does.
+2. **Holder PnL counted sales of transferred-in tokens as profit.** Only the bought share of a sale counts; the rest is shown separately as `unmatchedSellUsd`.
+3. **A claim with high fees read as a buy.** The fee and new-account rent are left out for the fee payer.
+4. **The verdict strip said "No risks found" when nothing was checked.** It now says that only when every check answered (`summarizeSafetyVerdict`).
+5. **Failed funder lookups read as "no shared funders".** They are counted and shown, a partial answer is cached for 30 seconds, and a total failure is an error.
+6. **Provider failures became a plain 500 in production.** Errors now carry their facts in `digest`.
+7. **One visitor could use up the month's Helius credits.** A daily budget (`HELIUS_DAILY_CREDIT_BUDGET`, default 30,000) and top-holder-only wallet routes.
+
+Smaller audit items, fixed on the same branch:
+
+- **Security headers** on every response (`next.config.ts`): `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. `X-Powered-By` is off. There is no Content-Security-Policy yet.
+- **Large pools are no longer marked thin.** A pool of $1M or more passes the liquidity depth check whatever its share of market cap.
+- **The holder fallback is removed.** It listed ten accounts in no particular order as "top holders".
+- **Helius "overloaded" errors are retried once.** Large tokens such as BONK hit this on `getTokenLargestAccounts`.
+- **`shadcn` moved to `devDependencies`**, so `npm audit --omit=dev` reports 0 issues.
+- **Tests for the shared route handler** (`src/server/api.test.ts`) and the Helius client.
+
+### Verification on `fix/audit-findings`
+
+- `npx tsc --noEmit`, `npm run lint`, `npm test` (94 tests in 10 files) and `npm run build` pass.
+- On a local production build (`next start`):
+  - an invalid Helius key returns 502 with `UPSTREAM_ERROR`, not 500;
+  - a budget of 2 credits returns 503 with `BUDGET_EXHAUSTED`;
+  - a wallet that isn't a top holder returns 404, and a missing `mint` returns 400;
+  - BONK no longer shows a creator buy, and the pump.fun test token still shows its real launch groups;
+  - a holder's entry, PnL and whole-wallet panel were read live;
+  - the four security headers are sent on pages and API routes, and `X-Powered-By` is not;
+  - BONK loads its 10 holders and shows liquidity depth as good.
+
+### Not verified
+
+- The failed-funder message and the "sold more than it bought" note with live data (unit tested only).
+- A token whose first 100 transactions hold no purchases, which shows "Couldn't tell" for launch buying (logic tested, not seen live).
+- "Load more history" (needs a wallet with more than 500 moves of one token).
+- A token where top holders really share a funder.
+- The non-SOL swap notice and the program-account badge with real data.
+- Anything on Vercel: function duration for the wallet overview (3 to 6 seconds locally), and how the per-instance counters behave.
+- Mobile layout and keyboard use of the screens changed on 16 November; screen-reader passes.
+
+## 4. Open items
+
+1. **Rotate the keys.** The Birdeye, Helius and Bitquery keys are in public git history (commits `2853898` and `0858952`). The owner will do this. A history rewrite needs the owner's explicit yes and does not undo the leak.
+2. **Add a shared store before testers use the app.** The rate limit, the Helius credit budget and the in-memory cache are per server instance. On Vercel several instances can run at once and each restarts at zero, so the daily cap isn't a true global limit. Move the counters to a shared store such as Upstash Redis; it needs the owner's account and two environment variables.
+3. **Vercel environment.** Set `HELIUS_API_KEY`, and optionally `HELIUS_DAILY_CREDIT_BUDGET`, `BIRDEYE_API_KEY` and `BIRDEYE_API_URL`. Remove the old `NEXT_PUBLIC_*` variables.
+4. **Same-block groups may over-flag busy launches.** Three wallets in one later block count as a group; on a hot launch they can be strangers. Not yet measured against real launches.
+5. **No Content-Security-Policy.** The theme script in `<head>` and Next's inline scripts need nonces first.
+6. **Launch and liquidity checks have limits.** Launch buys read only the first 100 transactions. The liquidity lock can't be read for concentrated-liquidity pools (Orca Whirlpool, Meteora DLMM, Raydium CLMM). The creator's past tokens are shown only as a count.
+7. **Score thresholds** in `src/lib/organic-score.ts` and `src/lib/safety-checks.ts` are rules of thumb, not fitted to labelled tokens.
+8. **Funder check limits.** Wallets with 1,000 or more transactions are skipped. A shared funder can be an exchange withdrawal wallet; the UI says so.
+9. **Small trades.** SOL movements under about 0.003 SOL are read as transfers. A first deposit under 0.02 SOL into a brand-new account is read as rent, so a creator's very small buy in the creation transaction can be missed.
+10. **Unpriced swaps.** Buys paid in a token other than SOL, USDC or USDT are counted but not priced.
+11. **The Helius retry covers one error only** ("overloaded, please try again"). HTTP 429 and timeouts are not retried on the server; the browser retries failed requests twice.
+12. **Chart toggles are 28px tall**; 44px is the touch-target recommendation.
+13. **No tests for the individual route files or the components.** The shared handler, the Helius client and the pure logic are covered.
+14. `reactCompiler` in `next.config.ts` is still off.
 
 ## 5. How to run
 
 ```bash
 npm install
-cp .env.example .env   # fill in the keys
+cp .env.example .env   # fill in HELIUS_API_KEY
 npm run dev            # http://localhost:3000
 ```
 
-Checks: `npx tsc --noEmit`, `npm run lint`, `npm run build`. The browser preview config is in `.claude/launch.json` (port 3000).
+Checks: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
 
-For testing, use a small token, not BONK, until fix 1 lands, or each search spends a lot of Helius credits.
+To test against a production build locally: `npm run build`, then `npx next start -p 3111`.
+
+Use a small token for testing where possible. A wallet overview costs about 110 Helius credits, and the free plan is 1,000,000 a month.
 
 ## 6. Git state and owner preferences
 
-- **Branches:** work is on `feat/nextjs-migration`, which isn't pushed. `main` still holds the old Vite app.
-- **Backup:** `stash@{0}` holds the pre-migration Vite work.
-- **Commits:**
-  - Commits are in the owner's name only, with no Claude attribution lines.
-  - Check `git log --format='%an <%ae>'` before any push.
-- **Branching:** use feature branches, and never commit straight to `main`.
-- **Way of working:**
-  - One milestone at a time, waiting for review before the next.
-  - Run tsc, lint and build before handing over, and say what was run.
-  - The owner plans to agree the order of the fixes above before work starts.
+- **Branches:**
+  - `main` (`6542550`, pushed): the Next.js migration.
+  - `dev` (`4571150`, local only): everything from 15 November. `origin/dev` is an old WIP commit. The owner asked to push `dev` on 15 November; the pre-push checks passed (24 commits, all by dav3exe, no attribution lines, no secrets) but the push itself was never run. Push after the audit fixes are merged in.
+  - `fix/audit-findings` (local, uncommitted): the 16 November fixes.
+- **Backup:** `stash@{0}` still holds the pre-migration Vite work.
+- **Commits:** in the owner's name only, with no Claude attribution lines. Check `git log --format='%an <%ae>'` before any push.
+- **Branching:** one feature branch per milestone, merged into `dev`; the owner tests `dev` at the end. Never commit straight to `main`.
+- **Constraint:** everything runs on free API tiers. Count Helius credits for any new feature.
+- **Line endings:** source files use CRLF, so scripted multi-line replacements must convert line endings or they silently miss.

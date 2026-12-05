@@ -36,7 +36,7 @@ export function CopyAddress({ address, chars = 4, className }: CopyAddressProps)
       aria-label={`Copy address ${address}`}
       title={address}
       className={cn(
-        "group inline-flex min-h-6 items-center gap-1.5 rounded-md font-mono text-sm text-foreground/90 transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "group inline-flex min-h-6 items-center gap-1.5 rounded-md font-mono text-sm whitespace-nowrap text-foreground/90 transition-colors hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         className
       )}
     >
@@ -44,8 +44,8 @@ export function CopyAddress({ address, chars = 4, className }: CopyAddressProps)
       <Icon
         aria-hidden
         className={cn(
-          "size-3.5 text-muted-foreground transition-colors group-hover:text-primary",
-          copied && "text-primary"
+          "size-3.5 text-muted-foreground transition-colors group-hover:text-primary-ink",
+          copied && "text-primary-ink"
         )}
       />
     </button>
